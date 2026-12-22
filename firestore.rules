@@ -1,0 +1,543 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isValidStringList(arr, maxSize) {
+      return arr is list && arr.size() <= maxSize && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 60));
+    }
+
+    // Owner/admin check: requires trusted /admins/{uid} document OR verified official owner email
+    function isAdmin() {
+      return isSignedIn() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        ('email_verified' in request.auth.token &&
+         request.auth.token.email_verified == true &&
+         'email' in request.auth.token &&
+         request.auth.token.email == 'njma6797@gmail.com')
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserAccount(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+             data.accountType in ['professional', 'business', 'vn_applicant', 'vn_team'] &&
+             data.country is string && data.country.size() <= 80 &&
+             data.preferredLanguage in ['en', 'ar'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPublicProfile(data) {
+      return data.userId is string && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 100 &&
+             data.username is string && data.username.size() >= 2 && data.username.size() <= 40 &&
+             data.headline is string && data.headline.size() <= 160 &&
+             data.bio is string && data.bio.size() <= 600 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.specialization is string && data.specialization.size() <= 100 &&
+             isValidStringList(data.skills, 20) &&
+             data.country is string && data.country.size() <= 80 &&
+             data.availability in ['available', 'open_to_offers', 'booked'] &&
+             data.verificationLevel in ['none', 'identity', 'professional', 'vn_team', 'vn_owner'] &&
+             data.portfolioCount is int && data.portfolioCount >= 0 &&
+             data.followersCount is int && data.followersCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPost(data) {
+      return data.authorId is string && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+             data.authorUsername is string && data.authorUsername.size() <= 40 &&
+             data.authorHeadline is string && data.authorHeadline.size() <= 160 &&
+             data.authorVerification is string && data.authorVerification.size() <= 30 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.postType in ['update', 'project', 'case_study', 'achievement', 'job', 'announcement'] &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 160 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+             (!('imageKey' in data) || (data.imageKey is string && data.imageKey.size() <= 100)) &&
+             data.likesCount is int && data.likesCount >= 0 &&
+             data.commentsCount is int && data.commentsCount >= 0 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidPostComment(data) {
+      return data.authorId is string && data.authorId.size() <= 128 &&
+             data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 800 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidPortfolioProject(data) {
+      return data.ownerId is string && data.ownerId.size() <= 128 &&
+             data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 100 &&
+             data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 120 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.category is string && data.category.size() <= 80 &&
+             data.description is string && data.description.size() >= 1 && data.description.size() <= 2000 &&
+             data.clientType is string && data.clientType.size() <= 100 &&
+             isValidStringList(data.tools, 15) &&
+             isValidStringList(data.skills, 15) &&
+             data.imageKey is string && data.imageKey.size() <= 100 &&
+             data.visibility in ['public', 'private'] &&
+             data.featured is bool &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJobListing(data) {
+      return data.posterId is string && data.posterId.size() <= 128 &&
+             data.companyName is string && data.companyName.size() >= 2 && data.companyName.size() <= 120 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 140 &&
+             data.specialization is string && data.specialization.size() <= 100 &&
+             data.description is string && data.description.size() >= 5 && data.description.size() <= 2000 &&
+             isValidStringList(data.requiredSkills, 15) &&
+             data.country is string && data.country.size() <= 80 &&
+             data.workMode in ['remote', 'onsite', 'hybrid'] &&
+             (!('compensationRange' in data) || (data.compensationRange is string && data.compensationRange.size() <= 80)) &&
+             data.status in ['open', 'closed'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidJobApplication(data) {
+      return data.jobId is string && isValidId(data.jobId) &&
+             data.jobTitle is string && data.jobTitle.size() <= 140 &&
+             data.applicantId is string && data.applicantId.size() <= 128 &&
+             data.applicantName is string && data.applicantName.size() <= 100 &&
+             data.posterId is string && data.posterId.size() <= 128 &&
+             data.coverMessage is string && data.coverMessage.size() >= 5 && data.coverMessage.size() <= 1500 &&
+             (!('portfolioUrl' in data) || (data.portfolioUrl is string && data.portfolioUrl.size() <= 300)) &&
+             data.status in ['submitted', 'shortlisted', 'rejected', 'withdrawn'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTeamApplication(data) {
+      return data.applicantId is string && data.applicantId.size() <= 128 &&
+             data.applicantName is string && data.applicantName.size() <= 100 &&
+             data.specialization is string && data.specialization.size() >= 2 && data.specialization.size() <= 100 &&
+             data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 60 &&
+             isValidStringList(data.skills, 20) &&
+             data.portfolioUrl is string && data.portfolioUrl.size() <= 300 &&
+             data.message is string && data.message.size() >= 10 && data.message.size() <= 2000 &&
+             data.status in ['submitted', 'under_review', 'interview_requested', 'approved', 'rejected', 'withdrawn'] &&
+             (!('reviewNote' in data) || (data.reviewNote is string && data.reviewNote.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVerificationRequest(data) {
+      return data.applicantId is string && data.applicantId.size() <= 128 &&
+             data.applicantName is string && data.applicantName.size() <= 100 &&
+             data.requestedLevel in ['identity', 'professional', 'vn_team'] &&
+             data.evidenceSummary is string && data.evidenceSummary.size() >= 5 && data.evidenceSummary.size() <= 1500 &&
+             data.portfolioUrl is string && data.portfolioUrl.size() <= 300 &&
+             data.status in ['pending', 'needs_evidence', 'approved', 'rejected', 'revoked'] &&
+             (!('reviewerNote' in data) || (data.reviewerNote is string && data.reviewerNote.size() <= 500)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data) {
+      return data.memberUids is list && data.memberUids.size() == 2 &&
+             data.memberUids[0] is string && data.memberUids[1] is string &&
+             data.peerTitle is string && data.peerTitle.size() <= 120 &&
+             data.lastMessage is string && data.lastMessage.size() <= 500 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return data.memberUids is list && data.memberUids.size() == 2 &&
+             data.memberUids[0] is string && data.memberUids[1] is string &&
+             data.senderId is string && data.senderId.size() <= 128 &&
+             data.senderName is string && data.senderName.size() <= 100 &&
+             data.text is string && data.text.size() >= 1 && data.text.size() <= 1500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidNotification(data) {
+      return data.recipientId is string && data.recipientId.size() <= 128 &&
+             data.title is string && data.title.size() <= 140 &&
+             data.body is string && data.body.size() <= 500 &&
+             data.type is string && data.type.size() <= 50 &&
+             data.read is bool &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    function isValidReport(data) {
+      return data.reporterId is string && data.reporterId.size() <= 128 &&
+             data.targetType in ['post', 'profile', 'job', 'project', 'message'] &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.reason is string && data.reason.size() >= 4 && data.reason.size() <= 800 &&
+             data.status in ['open', 'reviewed', 'resolved', 'dismissed'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorId is string && data.actorId.size() <= 128 &&
+             data.action is string && data.action.size() <= 100 &&
+             data.targetType is string && data.targetType.size() <= 60 &&
+             data.targetId is string && data.targetId.size() <= 128 &&
+             data.summary is string && data.summary.size() <= 500 &&
+             isValidTimestamp(data.createdAt);
+    }
+
+    // --- 1. Trusted Admin Registry ---
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // --- 2. Private User Accounts (PII isolated) ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().accountType in ['professional', 'business'] &&
+                       incoming().keys().hasAll(['userId', 'email', 'accountType', 'country', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'email', 'accountType', 'country', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidUserAccount(incoming()) && (
+        (request.auth.uid == userId &&
+         incoming().userId == existing().userId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['country', 'preferredLanguage', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // --- 3. Public Profiles (No PII) ---
+    match /publicProfiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() && resource.data.availability in ['available', 'open_to_offers', 'booked'];
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().verificationLevel == 'none' &&
+                       incoming().portfolioCount == 0 &&
+                       incoming().followersCount == 0 &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'username', 'headline', 'bio', 'category', 'specialization', 'skills', 'country', 'availability', 'verificationLevel', 'portfolioCount', 'followersCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'username', 'headline', 'bio', 'category', 'specialization', 'skills', 'country', 'availability', 'verificationLevel', 'portfolioCount', 'followersCount', 'createdAt', 'updatedAt']) &&
+                       isValidPublicProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) && isValidPublicProfile(incoming()) && (
+        (request.auth.uid == userId &&
+         incoming().userId == existing().userId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().verificationLevel == existing().verificationLevel &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'headline', 'bio', 'category', 'specialization', 'skills', 'country', 'availability', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // --- 4. Feed Posts ---
+    match /posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId);
+      allow list: if isSignedIn() && resource.data.postType in ['update', 'project', 'case_study', 'achievement', 'job', 'announcement'];
+
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().authorId == request.auth.uid &&
+                       incoming().likesCount == 0 &&
+                       incoming().commentsCount == 0 &&
+                       incoming().keys().hasAll(['authorId', 'authorName', 'authorUsername', 'authorHeadline', 'authorVerification', 'category', 'postType', 'title', 'body', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorId', 'authorName', 'authorUsername', 'authorHeadline', 'authorVerification', 'category', 'postType', 'title', 'body', 'imageKey', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
+                       isValidPost(incoming());
+
+      allow update: if isSignedIn() && isValidId(postId) && isValidPost(incoming()) && (
+        (existing().authorId == request.auth.uid &&
+         incoming().authorId == existing().authorId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'imageKey', 'updatedAt'])) ||
+        (incoming().authorId == existing().authorId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorId == request.auth.uid || isAdmin());
+
+      match /comments/{commentId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() &&
+                         isValidId(commentId) &&
+                         incoming().authorId == request.auth.uid &&
+                         incoming().keys().hasAll(['authorId', 'authorName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt']) &&
+                         isValidPostComment(incoming());
+        allow delete: if isSignedIn() && isValidId(commentId) && (existing().authorId == request.auth.uid || isAdmin());
+      }
+    }
+
+    // --- 5. Portfolio Projects ---
+    match /portfolioProjects/{projectId} {
+      allow get: if isSignedIn() && isValidId(projectId) && (
+        resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.visibility == 'public' || resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(projectId) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().featured == false &&
+                       incoming().keys().hasAll(['ownerId', 'ownerName', 'slug', 'title', 'category', 'description', 'clientType', 'tools', 'skills', 'imageKey', 'visibility', 'featured', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerId', 'ownerName', 'slug', 'title', 'category', 'description', 'clientType', 'tools', 'skills', 'imageKey', 'visibility', 'featured', 'createdAt', 'updatedAt']) &&
+                       isValidPortfolioProject(incoming());
+
+      allow update: if isSignedIn() && isValidId(projectId) && isValidPortfolioProject(incoming()) && (
+        (existing().ownerId == request.auth.uid &&
+         incoming().ownerId == existing().ownerId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().featured == existing().featured &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'description', 'clientType', 'tools', 'skills', 'imageKey', 'visibility', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      allow delete: if isSignedIn() && isValidId(projectId) && (existing().ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- 6. Jobs & Collaboration Marketplace ---
+    match /jobs/{jobId} {
+      allow get: if isSignedIn() && isValidId(jobId);
+      allow list: if isSignedIn() && (
+        resource.data.status == 'open' || resource.data.posterId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       incoming().posterId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().keys().hasAll(['posterId', 'companyName', 'title', 'specialization', 'description', 'requiredSkills', 'country', 'workMode', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['posterId', 'companyName', 'title', 'specialization', 'description', 'requiredSkills', 'country', 'workMode', 'compensationRange', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidJobListing(incoming());
+
+      allow update: if isSignedIn() && isValidId(jobId) && isValidJobListing(incoming()) && (
+        (existing().posterId == request.auth.uid &&
+         incoming().posterId == existing().posterId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'description', 'requiredSkills', 'workMode', 'compensationRange', 'status', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      allow delete: if isSignedIn() && isValidId(jobId) && (existing().posterId == request.auth.uid || isAdmin());
+    }
+
+    // --- 7. Job Applications ---
+    match /jobApplications/{applicationId} {
+      allow get: if isSignedIn() && isValidId(applicationId) && (
+        existing().applicantId == request.auth.uid || existing().posterId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.applicantId == request.auth.uid || resource.data.posterId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(applicationId) &&
+                       incoming().applicantId == request.auth.uid &&
+                       incoming().status == 'submitted' &&
+                       incoming().keys().hasAll(['jobId', 'jobTitle', 'applicantId', 'applicantName', 'posterId', 'coverMessage', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['jobId', 'jobTitle', 'applicantId', 'applicantName', 'posterId', 'coverMessage', 'portfolioUrl', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidJobApplication(incoming());
+
+      allow update: if isSignedIn() && isValidId(applicationId) && isValidJobApplication(incoming()) && (
+        (existing().applicantId == request.auth.uid &&
+         incoming().applicantId == existing().applicantId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().status == 'withdrawn' &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        (existing().posterId == request.auth.uid &&
+         incoming().applicantId == existing().applicantId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().status in ['shortlisted', 'rejected'] &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // --- 8. VN Team Recruitment Applications ---
+    match /teamApplications/{applicationId} {
+      allow get: if isSignedIn() && isValidId(applicationId) && (
+        existing().applicantId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.applicantId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(applicationId) &&
+                       incoming().applicantId == request.auth.uid &&
+                       incoming().status == 'submitted' &&
+                       incoming().keys().hasAll(['applicantId', 'applicantName', 'specialization', 'experienceYears', 'skills', 'portfolioUrl', 'message', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['applicantId', 'applicantName', 'specialization', 'experienceYears', 'skills', 'portfolioUrl', 'message', 'status', 'reviewNote', 'createdAt', 'updatedAt']) &&
+                       isValidTeamApplication(incoming());
+
+      allow update: if isSignedIn() && isValidId(applicationId) && isValidTeamApplication(incoming()) && (
+        (existing().applicantId == request.auth.uid &&
+         incoming().applicantId == existing().applicantId &&
+         incoming().createdAt == existing().createdAt &&
+         existing().status in ['submitted', 'under_review'] &&
+         incoming().status == 'withdrawn' &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+        isAdmin()
+      );
+
+      allow delete: if isAdmin();
+    }
+
+    // --- 9. Verification Requests ---
+    match /verificationRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        existing().applicantId == request.auth.uid || isAdmin()
+      );
+      allow list: if isSignedIn() && (
+        resource.data.applicantId == request.auth.uid || isAdmin()
+      );
+
+      allow create: if isSignedIn() &&
+                       isValidId(requestId) &&
+                       incoming().applicantId == request.auth.uid &&
+                       incoming().status == 'pending' &&
+                       incoming().keys().hasAll(['applicantId', 'applicantName', 'requestedLevel', 'evidenceSummary', 'portfolioUrl', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['applicantId', 'applicantName', 'requestedLevel', 'evidenceSummary', 'portfolioUrl', 'status', 'reviewerNote', 'createdAt', 'updatedAt']) &&
+                       isValidVerificationRequest(incoming());
+
+      allow update: if isSignedIn() && isValidId(requestId) && isValidVerificationRequest(incoming()) && isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // --- 10. Messaging Conversations & Denormalized Messages ---
+    match /conversations/{conversationId} {
+      allow get: if isSignedIn() && isValidId(conversationId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().keys().hasAll(['memberUids', 'peerTitle', 'lastMessage', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['memberUids', 'peerTitle', 'lastMessage', 'createdAt', 'updatedAt']) &&
+                       isValidConversation(incoming());
+
+      allow update: if isSignedIn() && isValidId(conversationId) && isValidConversation(incoming()) && (
+        request.auth.uid in existing().memberUids &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt'])
+      );
+
+      allow delete: if isAdmin();
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(messageId) && request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in resource.data.memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         incoming().keys().hasAll(['memberUids', 'senderId', 'senderName', 'text', 'createdAt']) &&
+                         incoming().keys().hasOnly(['memberUids', 'senderId', 'senderName', 'text', 'createdAt']) &&
+                         isValidMessage(incoming());
+
+        allow update, delete: if false;
+      }
+    }
+
+    // --- 11. Notifications ---
+    match /notifications/{notificationId} {
+      allow get: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.recipientId == request.auth.uid;
+
+      allow create: if isSignedIn() &&
+                       isValidId(notificationId) &&
+                       (incoming().recipientId == request.auth.uid || isAdmin()) &&
+                       incoming().keys().hasAll(['recipientId', 'title', 'body', 'type', 'read', 'createdAt']) &&
+                       incoming().keys().hasOnly(['recipientId', 'title', 'body', 'type', 'read', 'createdAt']) &&
+                       isValidNotification(incoming());
+
+      allow update: if isSignedIn() && isValidId(notificationId) && isValidNotification(incoming()) &&
+                       existing().recipientId == request.auth.uid &&
+                       incoming().recipientId == existing().recipientId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['read']);
+
+      allow delete: if isSignedIn() && isValidId(notificationId) && existing().recipientId == request.auth.uid;
+    }
+
+    // --- 12. Moderation Reports ---
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && (existing().reporterId == request.auth.uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterId == request.auth.uid &&
+                       incoming().status == 'open' &&
+                       incoming().keys().hasAll(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['reporterId', 'targetType', 'targetId', 'reason', 'status', 'createdAt', 'updatedAt']) &&
+                       isValidReport(incoming());
+
+      allow update: if isSignedIn() && isValidId(reportId) && isValidReport(incoming()) && isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    // --- 13. Immutable Owner Audit Logs ---
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(logId) &&
+                       incoming().actorId == request.auth.uid &&
+                       incoming().keys().hasAll(['actorId', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorId', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+                       isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

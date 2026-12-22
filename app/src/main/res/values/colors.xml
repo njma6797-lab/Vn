@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vn_black">#FF0B0B0D</color>
+    <color name="vn_surface">#FF151518</color>
+    <color name="vn_red">#FFFF321F</color>
+    <color name="vn_white">#FFFFFFFF</color>
+    <color name="vn_gray">#FFA1A1AA</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

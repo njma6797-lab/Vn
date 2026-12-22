@@ -1,0 +1,280 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Private account record containing PII isolated to the owner user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "email": { "type": "string", "description": "User email address" },
+        "accountType": {
+          "type": "string",
+          "enum": ["professional", "business", "vn_applicant", "vn_team"]
+        },
+        "country": { "type": "string" },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ar"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "email", "accountType", "country", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "PublicProfile": {
+      "title": "PublicProfile",
+      "description": "Public creative professional profile visible to authenticated network members.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "fullName": { "type": "string" },
+        "username": { "type": "string" },
+        "headline": { "type": "string" },
+        "bio": { "type": "string" },
+        "category": { "type": "string" },
+        "specialization": { "type": "string" },
+        "skills": { "type": "array" },
+        "country": { "type": "string" },
+        "availability": { "type": "string", "enum": ["available", "open_to_offers", "booked"] },
+        "verificationLevel": {
+          "type": "string",
+          "enum": ["none", "identity", "professional", "vn_team", "vn_owner"]
+        },
+        "portfolioCount": { "type": "integer" },
+        "followersCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "fullName", "username", "headline", "bio", "category", "specialization", "skills", "country", "availability", "verificationLevel", "portfolioCount", "followersCount", "createdAt", "updatedAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Professional network feed post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "authorUsername": { "type": "string" },
+        "authorHeadline": { "type": "string" },
+        "authorVerification": { "type": "string" },
+        "category": { "type": "string" },
+        "postType": {
+          "type": "string",
+          "enum": ["update", "project", "case_study", "achievement", "job", "announcement"]
+        },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "imageKey": { "type": "string" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["authorId", "authorName", "authorUsername", "authorHeadline", "authorVerification", "category", "postType", "title", "body", "likesCount", "commentsCount", "createdAt", "updatedAt"]
+    },
+    "PostComment": {
+      "title": "PostComment",
+      "description": "Comment on a feed post.",
+      "type": "object",
+      "properties": {
+        "authorId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["authorId", "authorName", "text", "createdAt"]
+    },
+    "PortfolioProject": {
+      "title": "PortfolioProject",
+      "description": "Creative portfolio case study.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string" },
+        "ownerName": { "type": "string" },
+        "slug": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "clientType": { "type": "string" },
+        "tools": { "type": "array" },
+        "skills": { "type": "array" },
+        "imageKey": { "type": "string" },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "featured": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["ownerId", "ownerName", "slug", "title", "category", "description", "clientType", "tools", "skills", "imageKey", "visibility", "featured", "createdAt", "updatedAt"]
+    },
+    "JobListing": {
+      "title": "JobListing",
+      "description": "Job or creative collaboration opportunity.",
+      "type": "object",
+      "properties": {
+        "posterId": { "type": "string" },
+        "companyName": { "type": "string" },
+        "title": { "type": "string" },
+        "specialization": { "type": "string" },
+        "description": { "type": "string" },
+        "requiredSkills": { "type": "array" },
+        "country": { "type": "string" },
+        "workMode": { "type": "string", "enum": ["remote", "onsite", "hybrid"] },
+        "compensationRange": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "closed"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["posterId", "companyName", "title", "specialization", "description", "requiredSkills", "country", "workMode", "status", "createdAt", "updatedAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Private job application submitted by a professional.",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "jobTitle": { "type": "string" },
+        "applicantId": { "type": "string" },
+        "applicantName": { "type": "string" },
+        "posterId": { "type": "string" },
+        "coverMessage": { "type": "string" },
+        "portfolioUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["submitted", "shortlisted", "rejected", "withdrawn"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["jobId", "jobTitle", "applicantId", "applicantName", "posterId", "coverMessage", "status", "createdAt", "updatedAt"]
+    },
+    "TeamApplication": {
+      "title": "TeamApplication",
+      "description": "Application to join the official VN Digital Team.",
+      "type": "object",
+      "properties": {
+        "applicantId": { "type": "string" },
+        "applicantName": { "type": "string" },
+        "specialization": { "type": "string" },
+        "experienceYears": { "type": "integer" },
+        "skills": { "type": "array" },
+        "portfolioUrl": { "type": "string" },
+        "message": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["submitted", "under_review", "interview_requested", "approved", "rejected", "withdrawn"]
+        },
+        "reviewNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["applicantId", "applicantName", "specialization", "experienceYears", "skills", "portfolioUrl", "message", "status", "createdAt", "updatedAt"]
+    },
+    "VerificationRequest": {
+      "title": "VerificationRequest",
+      "description": "Request for professional or identity verification badge.",
+      "type": "object",
+      "properties": {
+        "applicantId": { "type": "string" },
+        "applicantName": { "type": "string" },
+        "requestedLevel": { "type": "string", "enum": ["identity", "professional", "vn_team"] },
+        "evidenceSummary": { "type": "string" },
+        "portfolioUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["pending", "needs_evidence", "approved", "rejected", "revoked"] },
+        "reviewerNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["applicantId", "applicantName", "requestedLevel", "evidenceSummary", "portfolioUrl", "status", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Direct messaging thread between two network members.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "peerTitle": { "type": "string" },
+        "lastMessage": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["memberUids", "peerTitle", "lastMessage", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "Chat message inside a conversation with denormalized memberUids.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "senderId": { "type": "string" },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["memberUids", "senderId", "senderName", "text", "createdAt"]
+    },
+    "AppNotification": {
+      "title": "AppNotification",
+      "description": "User-scoped activity notification.",
+      "type": "object",
+      "properties": {
+        "recipientId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "type": { "type": "string" },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["recipientId", "title", "body", "type", "read", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Content or account moderation report.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "targetType": { "type": "string", "enum": ["post", "profile", "job", "project", "message"] },
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["open", "reviewed", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["reporterId", "targetType", "targetId", "reason", "status", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable owner administrative audit log entry.",
+      "type": "object",
+      "properties": {
+        "actorId": { "type": "string" },
+        "action": { "type": "string" },
+        "targetType": { "type": "string" },
+        "targetId": { "type": "string" },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["actorId", "action", "targetType", "targetId", "summary", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted server-provisioned admin record.",
+      "type": "object",
+      "properties": {
+        "role": { "type": "string" },
+        "email": { "type": "string" }
+      },
+      "required": ["role"]
+    }
+  },
+  "firestore": {
+    "/admins/{uid}": { "schema": { "$ref": "#/entities/AdminRecord" }, "description": "Trusted owner/admin registry" },
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserAccount" }, "description": "Private PII user account documents" },
+    "/publicProfiles/{userId}": { "schema": { "$ref": "#/entities/PublicProfile" }, "description": "Public creator profiles" },
+    "/posts/{postId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Professional network feed posts" },
+    "/posts/{postId}/comments/{commentId}": { "schema": { "$ref": "#/entities/PostComment" }, "description": "Post comments" },
+    "/portfolioProjects/{projectId}": { "schema": { "$ref": "#/entities/PortfolioProject" }, "description": "Portfolio case studies" },
+    "/jobs/{jobId}": { "schema": { "$ref": "#/entities/JobListing" }, "description": "Job and collaboration opportunities" },
+    "/jobApplications/{applicationId}": { "schema": { "$ref": "#/entities/JobApplication" }, "description": "Job applications" },
+    "/teamApplications/{applicationId}": { "schema": { "$ref": "#/entities/TeamApplication" }, "description": "Join VN Team recruitment applications" },
+    "/verificationRequests/{requestId}": { "schema": { "$ref": "#/entities/VerificationRequest" }, "description": "Verification requests" },
+    "/conversations/{conversationId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "1:1 messaging conversations" },
+    "/conversations/{conversationId}/messages/{messageId}": { "schema": { "$ref": "#/entities/Message" }, "description": "Conversation messages" },
+    "/notifications/{notificationId}": { "schema": { "$ref": "#/entities/AppNotification" }, "description": "User activity notifications" },
+    "/reports/{reportId}": { "schema": { "$ref": "#/entities/ModerationReport" }, "description": "Moderation reports" },
+    "/auditLogs/{logId}": { "schema": { "$ref": "#/entities/AuditLog" }, "description": "Immutable owner audit trail" }
+  }
+}
