@@ -117,7 +117,16 @@ jobs:
           fi
 
       - name: Build Debug APK with Gradle directly
-        run: gradle :app:assembleDebug --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! gradle :app:assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-build.log; then
+            echo "### Gradle Build Failure Tail" >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 100 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
 
       - name: Upload APK to Workflow Artifacts
         uses: actions/upload-artifact@v7

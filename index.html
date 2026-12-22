@@ -3,14 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VN DIGITAL — The Global Network for Creative Professionals</title>
-  <meta name="description" content="The Global Network for Creative Professionals. Connect, showcase creative portfolios, discover global talent, and join the official VN Digital ecosystem. CREATE. CONNECT. INSPIRE." />
+  <title>VN DIGITAL — Global Creative Professional Network</title>
+  <meta name="description" content="The Global Network for Creative Professionals. CREATE. CONNECT. INSPIRE." />
   <link rel="canonical" href="https://vndigital.duckdns.org/" />
   <link rel="manifest" href="docs/manifest.json" />
   <link rel="icon" type="image/png" href="docs/assets/brand/vn-logo.png" />
-  <meta name="theme-color" content="#FF321F" />
-
-  <!-- Open Graph / Social Preview (1200x630) -->
+  <meta name="theme-color" content="#FF3B1F" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="VN DIGITAL" />
   <meta property="og:title" content="VN DIGITAL — Global Creative Professional Network" />
@@ -19,215 +17,70 @@
   <meta property="og:image" content="https://vndigital.duckdns.org/docs/assets/og/vn-social-cover.png" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
-
-  <!-- Twitter / X Card -->
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="VN DIGITAL — Global Creative Professional Network" />
   <meta name="twitter:description" content="The Global Network for Creative Professionals. CREATE. CONNECT. INSPIRE." />
   <meta name="twitter:image" content="https://vndigital.duckdns.org/docs/assets/og/vn-social-cover.png" />
-
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="docs/styles.css" />
 </head>
-<body>
-  <!-- Cinematic Entry Curtain -->
-  <div id="splash" class="splash" aria-label="VN Digital loading sequence">
+<body data-asset-base="docs/assets" data-sw-path="./docs/sw.js">
+  <div id="splash" class="splash" aria-label="VN Digital loading">
     <div class="splash__glow"></div>
     <div class="splash__inner">
       <div class="splash__logo-wrap">
-        <img src="docs/assets/brand/vn-logo.png" alt="VN Digital Emblem" class="splash__logo" />
+        <img src="docs/assets/brand/vn-logo.png" alt="VN Digital" class="splash__logo" />
         <div class="splash__beam"></div>
       </div>
-      <div class="splash__wordmark">VN <span>DIGITAL</span></div>
+      <div class="splash__wordmark" dir="ltr">VN <span>DIGITAL</span></div>
       <div class="splash__divider"></div>
-      <div class="splash__slogan">CREATE. CONNECT. INSPIRE.</div>
+      <div class="splash__slogan" dir="ltr">CREATE. CONNECT. INSPIRE.</div>
     </div>
     <button id="skipSplash" class="splash__skip" type="button">SKIP</button>
   </div>
 
-  <!-- Compact Top Navigation -->
-  <header class="topbar">
-    <div class="container topbar__inner">
-      <a class="brand" href="#top" aria-label="VN Digital Home">
+  <header class="app-topbar">
+    <div class="topbar-start">
+      <button id="menuToggle" class="icon-btn menu-toggle" type="button" aria-label="Menu">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
+      <button id="brandHomeBtn" class="brand" type="button">
         <img src="docs/assets/brand/vn-logo.png" alt="VN" class="brand__mark" />
-        <span class="brand__text">VN <strong>DIGITAL</strong></span>
-      </a>
-      <nav class="nav" aria-label="Primary navigation">
-        <a href="#directory" data-i18n="navDirectory">Directory</a>
-        <a href="#portfolio" data-i18n="navPortfolio">Portfolio</a>
-        <a href="#recruitment" data-i18n="navRecruitment">Join VN Team</a>
-        <a href="#security" data-i18n="navSecurity">Trust</a>
-        <a href="#download" data-i18n="navApp">Android App</a>
-      </nav>
-      <div class="topbar__actions">
-        <button id="langToggle" class="pill-btn" type="button" aria-label="Switch language">العربية</button>
-        <button id="shareBtn" class="pill-btn pill-btn--accent" type="button" data-i18n="share">Share</button>
-      </div>
+        <span class="brand__text" dir="ltr">VN <strong>DIGITAL</strong></span>
+      </button>
+    </div>
+
+    <nav id="desktopNav" class="desktop-nav" aria-label="Primary"></nav>
+
+    <div class="topbar-end">
+      <div id="syncPill" class="sync-pill"><span class="dot"></span><span class="label-text">Local Mode</span></div>
+      <button id="langToggleBtn" class="chip" type="button" style="min-height:36px;padding:0 11px">العربية</button>
+      <button id="searchShortcutBtn" class="icon-btn" type="button" aria-label="Search directory">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      </button>
+      <button id="bellBtn" class="icon-btn" type="button" aria-label="Notifications">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span id="bellBadge" class="badge-dot" hidden>0</span>
+      </button>
+      <button id="avatarBtn" class="avatar-btn" type="button" aria-label="Profile">VN</button>
     </div>
   </header>
 
-  <main id="top">
-    <!-- Hero Section -->
-    <section class="hero">
-      <img src="docs/assets/og/vn-social-cover.png" alt="VN Digital Official Banner" class="hero__bg" />
-      <div class="hero__veil"></div>
-      <div class="container hero__content reveal">
-        <span class="badge-pill">
-          <span class="dot"></span>
-          <span>CREATE. CONNECT. INSPIRE.</span>
-        </span>
-        <h1 class="hero__title" data-i18n="heroTitle">The Global Network for Creative Professionals.</h1>
-        <p class="hero__subtitle" data-i18n="heroSubtitle">
-          An international creative ecosystem combining professional networking, curated portfolios, talent discovery, recruitment, verified identities, and global brand opportunities.
-        </p>
-        <div class="hero__cta">
-          <a id="apkDownloadBtn" class="btn btn--primary" href="#download" data-i18n="ctaDownload">Download Android APK</a>
-          <a class="btn btn--ghost" href="#directory" data-i18n="ctaExplore">Explore Disciplines</a>
-        </div>
-        <div class="hero__stats">
-          <div class="stat"><strong>5</strong><span data-i18n="statCategories">Creative Disciplines</span></div>
-          <div class="stat"><strong>34</strong><span data-i18n="statRoles">Specializations</span></div>
-          <div class="stat"><strong>4</strong><span data-i18n="statTiers">Verification Tiers</span></div>
-          <div class="stat"><strong>EN / AR</strong><span data-i18n="statLang">Full LTR & RTL</span></div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Interactive Directory Explorer with Real-Time Search Filter Bar -->
-    <section id="directory" class="section">
-      <div class="container">
-        <div class="section-head reveal">
-          <div class="section-kicker" data-i18n="kickerDirectory">TALENT DIRECTORY</div>
-          <h2 data-i18n="dirTitle">Five Global Creative Pillars</h2>
-          <p data-i18n="dirSubtitle">Filter specializations across marketing, advertising, design, photography, and media production.</p>
-        </div>
-        <div class="dir-toolbar reveal">
-          <div class="search-bar">
-            <svg class="search-bar__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="11" cy="11" r="8"></circle>
-              <path d="m21 21-4.3-4.3"></path>
-            </svg>
-            <input
-              id="directorySearch"
-              class="search-bar__input"
-              type="search"
-              autocomplete="off"
-              spellcheck="false"
-              placeholder="Search roles, disciplines, or specializations..."
-              aria-label="Search creative roles and specializations"
-              data-i18n-placeholder="searchPlaceholder"
-            />
-            <button id="clearSearchBtn" class="search-bar__clear" type="button" aria-label="Clear search" hidden>&times;</button>
-          </div>
-          <div id="directoryMeta" class="dir-meta" aria-live="polite"></div>
-        </div>
-        <div id="categoryTabs" class="tabs reveal" role="tablist"></div>
-        <div id="rolesGrid" class="roles-grid reveal"></div>
-      </div>
-    </section>
-
-    <!-- Creative Portfolio Spotlight -->
-    <section id="portfolio" class="section section--alt">
-      <div class="container">
-        <div class="section-head reveal">
-          <div class="section-kicker" data-i18n="kickerSpotlight">VN CREATIVE SPOTLIGHT</div>
-          <h2 data-i18n="spotTitle">Curated Global Case Studies</h2>
-        </div>
-        <div class="portfolio-grid">
-          <article class="project-card reveal">
-            <img src="docs/assets/images/branding.jpg" alt="Obsidian Identity System" />
-            <div class="project-card__body">
-              <span class="tag">DESIGN • FEATURED</span>
-              <h3>Obsidian Identity System</h3>
-              <p data-i18n="proj1Desc">Architectural stationery, crimson foil edges, and packaging system for an international luxury fragrance house.</p>
-              <code>/project/obsidian-identity-system</code>
-            </div>
-          </article>
-          <article class="project-card reveal">
-            <img src="docs/assets/images/campaign.jpg" alt="Noir & Crimson Studio Series" />
-            <div class="project-card__body">
-              <span class="tag">PHOTOGRAPHY • FEATURED</span>
-              <h3>Noir &amp; Crimson Studio Series</h3>
-              <p data-i18n="proj2Desc">High-contrast editorial studio photography illuminated with a single crimson architectural tube.</p>
-              <code>/project/noir-crimson-campaign</code>
-            </div>
-          </article>
-          <article class="project-card reveal">
-            <img src="docs/assets/images/digital.jpg" alt="Spatial Grid Motion Language" />
-            <div class="project-card__body">
-              <span class="tag">VIDEO &amp; 3D</span>
-              <h3>Spatial Grid Motion Language</h3>
-              <p data-i18n="proj3Desc">Layered smoked-glass 3D motion system crafted for international tech product launches.</p>
-              <code>/project/spatial-grid-motion</code>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- 5-Step Recruitment & Verification -->
-    <section id="recruitment" class="section">
-      <div class="container split-grid">
-        <div class="panel reveal">
-          <div class="section-kicker" data-i18n="kickerRecruit">VN TEAM RECRUITMENT</div>
-          <h2 data-i18n="recruitTitle">Join the Official VN Team</h2>
-          <p data-i18n="recruitSubtitle">Applications are strictly reviewed inside the Owner Control Center. Roles are never auto-assigned.</p>
-          <ol class="steps">
-            <li><span>01</span><div data-i18n="step1">Select primary creative specialization</div></li>
-            <li><span>02</span><div data-i18n="step2">Add verified experience and core skills</div></li>
-            <li><span>03</span><div data-i18n="step3">Submit portfolio case study links</div></li>
-            <li><span>04</span><div data-i18n="step4">Write your executive application note</div></li>
-            <li><span>05</span><div data-i18n="step5">Owner review, interview &amp; badge activation</div></li>
-          </ol>
-        </div>
-
-        <div id="security" class="panel reveal">
-          <div class="section-kicker" data-i18n="kickerTrust">VERIFICATION &amp; SECURITY</div>
-          <h2 data-i18n="trustTitle">Auditable Zero-Trust Governance</h2>
-          <p data-i18n="trustSubtitle">Every badge, role, and administrative action is enforced server-side with isolated PII storage and audit logs.</p>
-          <div class="tier-list">
-            <div class="tier tier--blue"><strong>Identity Verified</strong><span>Confirmed real identity</span></div>
-            <div class="tier tier--gold"><strong>Professional Verified</strong><span>Validated career &amp; portfolio</span></div>
-            <div class="tier tier--red"><strong>VN Official Team</strong><span>Approved team directory member</span></div>
-            <div class="tier tier--owner"><strong>VN Official Owner</strong><span>Server-verified njma6797@gmail.com</span></div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- Android App Download / GitHub Releases -->
-    <section id="download" class="section section--alt">
-      <div class="container cta-box reveal">
-        <div>
-          <div class="section-kicker" data-i18n="kickerApp">ANDROID ECOSYSTEM</div>
-          <h2 data-i18n="appTitle">Built with Kotlin, Jetpack Compose &amp; Safe Firebase Architecture</h2>
-          <p data-i18n="appSubtitle">Automated GitHub Actions builds signed Debug APKs directly to Artifacts &amp; Releases using JDK 21 and Gradle 9.3.1 — runs seamlessly with or without google-services.json.</p>
-        </div>
-        <div class="cta-box__actions">
-          <a id="releasesLink" class="btn btn--primary" href="https://github.com/njma6797-lab/Vn/releases/latest" target="_blank" rel="noopener" data-i18n="openReleases">Open GitHub Releases</a>
-          <button id="copyShareCard" class="btn btn--ghost" type="button" data-i18n="copyLink">Copy Official Link</button>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <footer class="footer">
-    <div class="container footer__inner">
-      <div class="brand">
-        <img src="docs/assets/brand/vn-logo.png" alt="VN" class="brand__mark" />
-        <span class="brand__text">VN <strong>DIGITAL</strong></span>
-      </div>
-      <div class="footer__meta">
-        <span>https://vndigital.duckdns.org</span>
-        <span>•</span>
-        <span>CREATE. CONNECT. INSPIRE.</span>
-      </div>
+  <div id="drawerBackdrop" class="drawer-backdrop"></div>
+  <aside id="appDrawer" class="drawer" aria-label="Navigation drawer">
+    <div class="drawer__head">
+      <div class="brand"><img src="docs/assets/brand/vn-logo.png" alt="VN" class="brand__mark" /><span class="brand__text" dir="ltr">VN <strong>DIGITAL</strong></span></div>
+      <button id="drawerClose" class="icon-btn" type="button" aria-label="Close">&times;</button>
     </div>
-  </footer>
+    <div id="drawerProfile" class="drawer__profile"></div>
+    <div id="drawerNav"></div>
+  </aside>
 
-  <!-- Toast feedback -->
+  <main id="appMain" class="app-main"></main>
+
+  <div id="modalBackdrop" class="modal-backdrop"><div id="modalBody" class="modal"></div></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
   <script type="module" src="docs/app.js"></script>
