@@ -135,13 +135,48 @@ html[dir="rtl"] .hero__veil {
 .section-head h2, .panel h2, .cta-box h2 { font-family: var(--font-display); font-size: clamp(1.6rem, 3vw, 2.3rem); line-height: 1.2; margin-bottom: 10px; }
 .section-head p, .panel p, .cta-box p { color: var(--vn-gray); }
 
-/* Tabs & Roles */
+/* Search Bar, Tabs & Roles */
+.dir-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 14px; margin-bottom: 18px;
+}
+.search-bar {
+  position: relative; flex: 1 1 360px; max-width: 620px; display: flex; align-items: center;
+}
+.search-bar__icon {
+  position: absolute; inset-inline-start: 16px; color: var(--vn-red); pointer-events: none;
+}
+.search-bar__input {
+  width: 100%; min-height: 50px; padding-block: 12px;
+  padding-inline-start: 46px; padding-inline-end: 46px;
+  background: var(--vn-surface); color: var(--vn-white);
+  border: 1px solid var(--vn-border); border-radius: 14px;
+  font-family: var(--font-body); font-size: 0.96rem;
+  outline: none; transition: border-color 0.2s, box-shadow 0.2s;
+}
+.search-bar__input::placeholder { color: var(--vn-gray); }
+.search-bar__input:focus {
+  border-color: var(--vn-red);
+  box-shadow: 0 0 0 3px rgba(255, 50, 31, 0.2);
+}
+.search-bar__input::-webkit-search-cancel-button { display: none; }
+.search-bar__clear {
+  position: absolute; inset-inline-end: 6px;
+  width: 40px; height: 40px; border-radius: 10px;
+  border: none; background: transparent; color: var(--vn-gray);
+  font-size: 1.4rem; line-height: 1; cursor: pointer; transition: color 0.2s, background 0.2s;
+}
+.search-bar__clear:hover { color: var(--vn-white); background: var(--vn-surface-2); }
+.dir-meta { font-size: 0.86rem; color: var(--vn-gray); font-weight: 500; }
+.dir-meta strong { color: var(--vn-white); }
+
 .tabs { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 24px; }
 .tab {
   min-height: 44px; padding: 0 18px; border-radius: 999px; cursor: pointer;
   background: var(--vn-surface); border: 1px solid var(--vn-border); color: var(--vn-gray);
   font-family: var(--font-body); font-weight: 600; transition: 0.2s;
 }
+.tab:hover { border-color: rgba(255, 50, 31, 0.6); color: var(--vn-white); }
 .tab.is-active { background: var(--vn-red); border-color: var(--vn-red); color: var(--vn-white); }
 .roles-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
 .role-card {
@@ -151,6 +186,15 @@ html[dir="rtl"] .hero__veil {
 .role-card:hover { border-color: var(--vn-red); transform: translateY(-2px); }
 .role-card span { display: block; font-size: 0.72rem; color: var(--vn-red); letter-spacing: 0.08em; margin-bottom: 4px; }
 .role-card strong { font-size: 0.96rem; }
+.role-card mark {
+  background: rgba(255, 50, 31, 0.28); color: var(--vn-white);
+  border-radius: 4px; padding: 0 2px;
+}
+.roles-empty {
+  grid-column: 1 / -1; text-align: center; padding: 40px 24px;
+  background: var(--vn-surface); border: 1px dashed var(--vn-border); border-radius: 16px;
+}
+.roles-empty p { color: var(--vn-gray); margin-bottom: 14px; }
 
 /* Portfolio Grid */
 .portfolio-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }

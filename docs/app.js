@@ -24,6 +24,10 @@ const CATEGORIES = {
   ]
 };
 
+const ALL_ROLES = Object.entries(CATEGORIES).flatMap(([category, roles]) =>
+  roles.map((role) => ({ category, role }))
+);
+
 const DICT = {
   en: {
     navDirectory: "Directory",
@@ -43,6 +47,10 @@ const DICT = {
     kickerDirectory: "TALENT DIRECTORY",
     dirTitle: "Five Global Creative Pillars",
     dirSubtitle: "Filter specializations across marketing, advertising, design, photography, and media production.",
+    searchPlaceholder: "Search roles, disciplines, or specializations...",
+    allCategories: "All",
+    emptySearch: "No creative roles matched your search.",
+    resetFilters: "Reset Filters",
     kickerSpotlight: "VN CREATIVE SPOTLIGHT",
     spotTitle: "Curated Global Case Studies",
     proj1Desc: "Architectural stationery, crimson foil edges, and packaging system for an international luxury fragrance house.",
@@ -84,7 +92,11 @@ const DICT = {
     statLang: "دعم كامل للعربية",
     kickerDirectory: "دليل المواهب",
     dirTitle: "خمس ركائز إبداعية عالمية",
-    dirSubtitle: "تصفّح التخصصات الدقيقة في التسويق الرقمي والإعلان والتصميم والتصوير وصناعة المحتوى.",
+    dirSubtitle: "تصفّح وابحث فورياً في التخصصات الدقيقة للتسويق الرقمي والإعلان والتصميم والتصوير وصناعة المحتوى.",
+    searchPlaceholder: "ابحث فورياً عن دور أو تخصص إبداعي...",
+    allCategories: "الكل",
+    emptySearch: "لا توجد تخصصات مطابقة لبحثك حالياً.",
+    resetFilters: "إعادة ضبط الفلاتر",
     kickerSpotlight: "إضاءة VN الإبداعية",
     spotTitle: "دراسات حالة عالمية مختارة",
     proj1Desc: "نظام هوية بصرية فاخر ببطاقات داكنة وحواف قرمزية وتغليف معماري لدار عطور دولية.",
@@ -112,13 +124,31 @@ const DICT = {
 };
 
 let currentLang = "en";
-let activeCategory = Object.keys(CATEGORIES)[0];
+let activeCategory = "ALL";
+let searchQuery = "";
 
 const toastEl = document.getElementById("toast");
 function showToast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add("is-show");
   setTimeout(() => toastEl.classList.remove("is-show"), 2600);
+}
+
+function escapeHtml(text) {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function highlightMatch(text, query) {
+  const safeText = escapeHtml(text);
+  const q = query.trim();
+  if (!q) return safeText;
+  const escapedQuery = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return safeText.replace(new RegExp(`(${escapedQuery})`, "gi"), "<mark>$1</mark>");
 }
 
 // Splash sequence
@@ -128,18 +158,43 @@ document.getElementById("skipSplash")?.addEventListener("click", hideSplash);
 const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 setTimeout(hideSplash, prefersReduced ? 450 : 1900);
 
-// Render interactive category tabs & specializations
+// Directory elements
+const searchInput = document.getElementById("directorySearch");
+const clearSearchBtn = document.getElementById("clearSearchBtn");
+const metaEl = document.getElementById("directoryMeta");
 const tabsEl = document.getElementById("categoryTabs");
 const gridEl = document.getElementById("rolesGrid");
 
 function renderDirectory() {
+  const q = searchQuery.trim().toLowerCase();
+  if (clearSearchBtn) clearSearchBtn.hidden = searchQuery.length === 0;
+
+  // Build tabs with live filtered counts for the current query
   tabsEl.innerHTML = "";
+  const allMatches = ALL_ROLES.filter(
+    (item) => !q || item.role.toLowerCase().includes(q) || item.category.toLowerCase().includes(q)
+  );
+
+  const allTab = document.createElement("button");
+  allTab.className = `tab ${activeCategory === "ALL" ? "is-active" : ""}`;
+  allTab.type = "button";
+  allTab.setAttribute("role", "tab");
+  allTab.setAttribute("aria-selected", String(activeCategory === "ALL"));
+  allTab.textContent = `${DICT[currentLang].allCategories} (${allMatches.length})`;
+  allTab.addEventListener("click", () => {
+    activeCategory = "ALL";
+    renderDirectory();
+  });
+  tabsEl.appendChild(allTab);
+
   Object.keys(CATEGORIES).forEach((cat) => {
+    const count = allMatches.filter((item) => item.category === cat).length;
     const btn = document.createElement("button");
     btn.className = `tab ${cat === activeCategory ? "is-active" : ""}`;
     btn.type = "button";
     btn.setAttribute("role", "tab");
-    btn.textContent = `${cat} (${CATEGORIES[cat].length})`;
+    btn.setAttribute("aria-selected", String(cat === activeCategory));
+    btn.textContent = `${cat} (${count})`;
     btn.addEventListener("click", () => {
       activeCategory = cat;
       renderDirectory();
@@ -147,14 +202,63 @@ function renderDirectory() {
     tabsEl.appendChild(btn);
   });
 
+  const visibleRoles = activeCategory === "ALL"
+    ? allMatches
+    : allMatches.filter((item) => item.category === activeCategory);
+
+  if (metaEl) {
+    metaEl.innerHTML = currentLang === "ar"
+      ? `عرض <strong>${visibleRoles.length}</strong> من <strong>${ALL_ROLES.length}</strong> تخصصاً`
+      : `Showing <strong>${visibleRoles.length}</strong> of <strong>${ALL_ROLES.length}</strong> specializations`;
+  }
+
   gridEl.innerHTML = "";
-  CATEGORIES[activeCategory].forEach((role) => {
+  if (visibleRoles.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "roles-empty";
+    empty.innerHTML = `
+      <p>${escapeHtml(DICT[currentLang].emptySearch)}</p>
+      <button type="button" class="pill-btn pill-btn--accent" id="resetDirBtn">${escapeHtml(DICT[currentLang].resetFilters)}</button>
+    `;
+    gridEl.appendChild(empty);
+    document.getElementById("resetDirBtn")?.addEventListener("click", () => {
+      searchQuery = "";
+      activeCategory = "ALL";
+      if (searchInput) searchInput.value = "";
+      renderDirectory();
+      searchInput?.focus();
+    });
+    return;
+  }
+
+  visibleRoles.forEach(({ category, role }) => {
     const card = document.createElement("div");
     card.className = "role-card";
-    card.innerHTML = `<span>${activeCategory.toUpperCase()}</span><strong>${role}</strong>`;
+    card.innerHTML = `<span>${highlightMatch(category.toUpperCase(), searchQuery)}</span><strong>${highlightMatch(role, searchQuery)}</strong>`;
     gridEl.appendChild(card);
   });
 }
+
+// Real-time search listeners
+searchInput?.addEventListener("input", (event) => {
+  searchQuery = event.target.value;
+  renderDirectory();
+});
+searchInput?.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    searchQuery = "";
+    searchInput.value = "";
+    renderDirectory();
+  }
+});
+clearSearchBtn?.addEventListener("click", () => {
+  searchQuery = "";
+  if (searchInput) {
+    searchInput.value = "";
+    searchInput.focus();
+  }
+  renderDirectory();
+});
 
 // Language toggle (LTR / RTL)
 function applyLanguage(lang) {
@@ -166,7 +270,12 @@ function applyLanguage(lang) {
     const key = el.getAttribute("data-i18n");
     if (DICT[lang][key]) el.textContent = DICT[lang][key];
   });
+  document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+    const key = el.getAttribute("data-i18n-placeholder");
+    if (DICT[lang][key]) el.setAttribute("placeholder", DICT[lang][key]);
+  });
   document.getElementById("langToggle").textContent = DICT[lang].langBtn;
+  renderDirectory();
 }
 
 document.getElementById("langToggle")?.addEventListener("click", () => {
@@ -209,5 +318,4 @@ const observer = new IntersectionObserver(
 );
 document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
 
-renderDirectory();
 applyLanguage("en");

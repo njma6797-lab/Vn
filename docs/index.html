@@ -7,7 +7,7 @@
   <meta name="description" content="The Global Network for Creative Professionals. Connect, showcase creative portfolios, discover global talent, and join the official VN Digital ecosystem. CREATE. CONNECT. INSPIRE." />
   <link rel="canonical" href="https://vndigital.duckdns.org/" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/jpeg" href="assets/brand/vn-logo.jpg" />
+  <link rel="icon" type="image/png" href="assets/brand/vn-logo.png" />
   <meta name="theme-color" content="#FF321F" />
 
   <!-- Open Graph / Social Preview (1200x630) -->
@@ -37,7 +37,7 @@
     <div class="splash__glow"></div>
     <div class="splash__inner">
       <div class="splash__logo-wrap">
-        <img src="assets/brand/vn-logo.jpg" alt="VN Digital Emblem" class="splash__logo" />
+        <img src="assets/brand/vn-logo.png" alt="VN Digital Emblem" class="splash__logo" />
         <div class="splash__beam"></div>
       </div>
       <div class="splash__wordmark">VN <span>DIGITAL</span></div>
@@ -51,7 +51,7 @@
   <header class="topbar">
     <div class="container topbar__inner">
       <a class="brand" href="#top" aria-label="VN Digital Home">
-        <img src="assets/brand/vn-logo.jpg" alt="VN" class="brand__mark" />
+        <img src="assets/brand/vn-logo.png" alt="VN" class="brand__mark" />
         <span class="brand__text">VN <strong>DIGITAL</strong></span>
       </a>
       <nav class="nav" aria-label="Primary navigation">
@@ -102,6 +102,26 @@
           <div class="section-kicker" data-i18n="kickerDirectory">TALENT DIRECTORY</div>
           <h2 data-i18n="dirTitle">Five Global Creative Pillars</h2>
           <p data-i18n="dirSubtitle">Filter specializations across marketing, advertising, design, photography, and media production.</p>
+        </div>
+        <div class="dir-toolbar reveal">
+          <div class="search-bar">
+            <svg class="search-bar__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <path d="m21 21-4.3-4.3"></path>
+            </svg>
+            <input
+              id="directorySearch"
+              class="search-bar__input"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Search roles, disciplines, or specializations..."
+              aria-label="Search creative roles and specializations"
+              data-i18n-placeholder="searchPlaceholder"
+            />
+            <button id="clearSearchBtn" class="search-bar__clear" type="button" aria-label="Clear search" hidden>&times;</button>
+          </div>
+          <div id="directoryMeta" class="dir-meta" aria-live="polite"></div>
         </div>
         <div id="categoryTabs" class="tabs reveal" role="tablist"></div>
         <div id="rolesGrid" class="roles-grid reveal"></div>
@@ -186,7 +206,7 @@
           <p data-i18n="appSubtitle">Automated GitHub Actions builds signed Debug APKs directly to Artifacts &amp; Releases using JDK 21 and Gradle 9.3.1 — runs seamlessly with or without google-services.json.</p>
         </div>
         <div class="cta-box__actions">
-          <a id="releasesLink" class="btn btn--primary" href="https://github.com" target="_blank" rel="noopener" data-i18n="openReleases">Open GitHub Releases</a>
+          <a id="releasesLink" class="btn btn--primary" href="https://github.com/njma6797-lab/Vn/releases/latest" target="_blank" rel="noopener" data-i18n="openReleases">Open GitHub Releases</a>
           <button id="copyShareCard" class="btn btn--ghost" type="button" data-i18n="copyLink">Copy Official Link</button>
         </div>
       </div>
@@ -196,7 +216,7 @@
   <footer class="footer">
     <div class="container footer__inner">
       <div class="brand">
-        <img src="assets/brand/vn-logo.jpg" alt="VN" class="brand__mark" />
+        <img src="assets/brand/vn-logo.png" alt="VN" class="brand__mark" />
         <span class="brand__text">VN <strong>DIGITAL</strong></span>
       </div>
       <div class="footer__meta">

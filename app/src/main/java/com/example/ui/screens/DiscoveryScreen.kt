@@ -1,6 +1,10 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -21,16 +25,23 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.PersonSearch
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.SearchOff
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -53,10 +64,26 @@ import com.example.ui.components.VnEmptyState
 import com.example.ui.components.VnFilterChip
 import com.example.ui.components.VnSectionHeader
 import com.example.ui.theme.VnBlack
+import com.example.ui.theme.VnBorder
 import com.example.ui.theme.VnGray
 import com.example.ui.theme.VnRed
+import com.example.ui.theme.VnSurface
 import com.example.ui.theme.VnSurfaceElevated
 import com.example.ui.theme.VnWhite
+
+private data class DirectoryRoleEntry(
+    val category: String,
+    val role: String
+)
+
+private val QUICK_SEARCH_ROLES = listOf(
+    "Creative Director",
+    "UI/UX Designer",
+    "Performance Marketer",
+    "Photographer",
+    "Video Editor",
+    "Brand Identity Designer"
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -66,24 +93,50 @@ fun DiscoveryScreen(
     onMessagePeer: (PublicProfile) -> Unit
 ) {
     val strings = LocalVnStrings.current
+    val isArabic = strings.langCode == "ar"
     var query by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
 
-    val profiles = (profilesState as? UiState.Success)?.data.orEmpty()
-    val filtered = remember(profiles, query, selectedCategory) {
-        val q = query.trim().lowercase()
-        profiles.filter { p ->
-            val matchCat = selectedCategory == "All" || p.category.equals(selectedCategory, ignoreCase = true)
-            val matchQuery = q.isBlank() ||
-                p.fullName.lowercase().contains(q) ||
-                p.username.lowercase().contains(q) ||
-                p.specialization.lowercase().contains(q) ||
-                p.category.lowercase().contains(q) ||
-                p.country.lowercase().contains(q) ||
-                p.skills.any { it.lowercase().contains(q) }
-            matchCat && matchQuery
+    val allRoles = remember {
+        VnDirectoryData.categories.flatMap { (cat, roles) ->
+            roles.map { role -> DirectoryRoleEntry(category = cat, role = role) }
         }
     }
+
+    val filteredRoles by remember(query, selectedCategory) {
+        derivedStateOf {
+            val q = query.trim().lowercase()
+            allRoles.filter { entry ->
+                val matchCat = selectedCategory == "All" ||
+                    entry.category.equals(selectedCategory, ignoreCase = true)
+                val matchQuery = q.isBlank() ||
+                    entry.role.lowercase().contains(q) ||
+                    entry.category.lowercase().contains(q)
+                matchCat && matchQuery
+            }
+        }
+    }
+
+    val profiles = (profilesState as? UiState.Success)?.data.orEmpty()
+    val filtered by remember(profiles, query, selectedCategory) {
+        derivedStateOf {
+            val q = query.trim().lowercase()
+            profiles.filter { p ->
+                val matchCat = selectedCategory == "All" ||
+                    p.category.equals(selectedCategory, ignoreCase = true)
+                val matchQuery = q.isBlank() ||
+                    p.fullName.lowercase().contains(q) ||
+                    p.username.lowercase().contains(q) ||
+                    p.specialization.lowercase().contains(q) ||
+                    p.category.lowercase().contains(q) ||
+                    p.country.lowercase().contains(q) ||
+                    p.skills.any { it.lowercase().contains(q) }
+                matchCat && matchQuery
+            }
+        }
+    }
+
+    val hasActiveFilter = query.isNotBlank() || selectedCategory != "All"
 
     // Compute live VN Skill Map distribution from actual loaded profiles
     val skillMap = remember(profiles) {
@@ -100,35 +153,242 @@ fun DiscoveryScreen(
             .fillMaxSize()
             .background(VnBlack)
     ) {
+        // Real-time search filter bar
         item {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text(strings.searchHint) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = VnRed) },
-                singleLine = true,
-                shape = RoundedCornerShape(14.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("discovery_search_input")
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = {
+                        Text(
+                            text = if (isArabic) {
+                                "ابحث فوراً عن تخصص أو دور إبداعي أو موهبة..."
+                            } else {
+                                "Search creative roles, specializations, skills..."
+                            },
+                            color = VnGray
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Search,
+                            contentDescription = "Search directory",
+                            tint = VnRed
+                        )
+                    },
+                    trailingIcon = {
+                        AnimatedVisibility(
+                            visible = query.isNotBlank(),
+                            enter = fadeIn(),
+                            exit = fadeOut()
+                        ) {
+                            IconButton(
+                                onClick = { query = "" },
+                                modifier = Modifier.testTag("discovery_clear_search_button")
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Close,
+                                    contentDescription = if (isArabic) "مسح البحث" else "Clear search",
+                                    tint = VnWhite
+                                )
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = VnRed,
+                        unfocusedBorderColor = VnBorder,
+                        focusedContainerColor = VnSurface,
+                        unfocusedContainerColor = VnSurface,
+                        cursorColor = VnRed,
+                        focusedTextColor = VnWhite,
+                        unfocusedTextColor = VnWhite
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("discovery_search_input")
+                )
+
+                // Live status & quick reset row
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = null,
+                            tint = VnRed,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = if (isArabic) {
+                                "${filteredRoles.size} من ${allRoles.size} تخصصاً • ${filtered.size} محترفاً"
+                            } else {
+                                "${filteredRoles.size}/${allRoles.size} roles • ${filtered.size} professionals"
+                            },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = VnGray
+                        )
+                    }
+                    if (hasActiveFilter) {
+                        TextButton(
+                            onClick = {
+                                query = ""
+                                selectedCategory = "All"
+                            },
+                            modifier = Modifier.testTag("discovery_reset_filters_button")
+                        ) {
+                            Text(
+                                text = if (isArabic) "إعادة ضبط" else "Reset",
+                                color = VnRed,
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold)
+                            )
+                        }
+                    }
+                }
+            }
         }
 
+        // Category filter chips with real-time counts
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     VnFilterChip(
-                        label = strings.all,
+                        label = "${strings.all} (${allRoles.size})",
                         selected = selectedCategory == "All",
                         onClick = { selectedCategory = "All" }
                     )
                 }
                 items(VnDirectoryData.allCategoryNames) { cat ->
+                    val count = VnDirectoryData.categories[cat]?.size ?: 0
                     VnFilterChip(
-                        label = cat,
+                        label = "$cat ($count)",
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = cat }
                     )
+                }
+            }
+        }
+
+        // Quick-tap popular creative role pills
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(QUICK_SEARCH_ROLES) { role ->
+                    val active = query.equals(role, ignoreCase = true)
+                    Surface(
+                        shape = RoundedCornerShape(50.dp),
+                        color = if (active) VnRed.copy(alpha = 0.2f) else VnSurfaceElevated,
+                        modifier = Modifier
+                            .border(
+                                width = 1.dp,
+                                color = if (active) VnRed else VnBorder,
+                                shape = RoundedCornerShape(50.dp)
+                            )
+                            .clip(RoundedCornerShape(50.dp))
+                            .clickable {
+                                query = if (active) "" else role
+                                selectedCategory = "All"
+                            }
+                            .testTag("quick_role_${role.lowercase().replace(Regex("[^a-z0-9]+"), "_")}")
+                    ) {
+                        Text(
+                            text = role,
+                            style = MaterialTheme.typography.labelSmall.copy(
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
+                            ),
+                            color = if (active) VnWhite else VnGray,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        // Instant Creative Roles & Specializations Directory
+        item {
+            VnCard {
+                VnSectionHeader(
+                    title = if (isArabic) "دليل التخصصات الإبداعية" else "Creative Roles Directory",
+                    subtitle = if (isArabic) {
+                        "اضغط على أي تخصص لتصفية المواهب فوراً"
+                    } else {
+                        "Tap any role to instantly filter matching professionals"
+                    }
+                )
+                Spacer(Modifier.height(12.dp))
+                if (filteredRoles.isEmpty()) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 18.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SearchOff,
+                            contentDescription = null,
+                            tint = VnRed,
+                            modifier = Modifier.size(30.dp)
+                        )
+                        Text(
+                            text = if (isArabic) "لا توجد تخصصات مطابقة لـ \"$query\"" else "No roles match \"$query\"",
+                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                            color = VnWhite
+                        )
+                        TextButton(onClick = {
+                            query = ""
+                            selectedCategory = "All"
+                        }) {
+                            Text(
+                                text = if (isArabic) "عرض جميع التخصصات" else "Show all 34 specializations",
+                                color = VnRed
+                            )
+                        }
+                    }
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        filteredRoles.forEach { entry ->
+                            val isSelectedRole = query.equals(entry.role, ignoreCase = true)
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isSelectedRole) VnRed.copy(alpha = 0.2f) else VnSurfaceElevated,
+                                modifier = Modifier
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (isSelectedRole) VnRed else VnBorder,
+                                        shape = RoundedCornerShape(10.dp)
+                                    )
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        query = if (isSelectedRole) "" else entry.role
+                                    }
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                                ) {
+                                    Text(
+                                        text = entry.category.uppercase(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = VnRed
+                                    )
+                                    Text(
+                                        text = entry.role,
+                                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                        color = VnWhite
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -138,13 +398,25 @@ fun DiscoveryScreen(
             VnCard {
                 VnSectionHeader(
                     title = strings.skillMapTitle,
-                    subtitle = "Live network distribution by specialization category"
+                    subtitle = if (isArabic) {
+                        "توزيع الشبكة المباشر حسب التخصص"
+                    } else {
+                        "Live network distribution by specialization category"
+                    }
                 )
                 Spacer(Modifier.height(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     skillMap.forEach { (category, count) ->
                         val fraction = (count.toFloat() / maxCount.toFloat()).coerceIn(0.06f, 1f)
-                        Column {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    selectedCategory = if (selectedCategory == category) "All" else category
+                                }
+                                .padding(vertical = 2.dp)
+                        ) {
                             Row(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier.fillMaxWidth()
@@ -177,7 +449,11 @@ fun DiscoveryScreen(
         item {
             VnSectionHeader(
                 title = strings.talentMatchTitle,
-                subtitle = "${filtered.size} matching creative professionals"
+                subtitle = if (isArabic) {
+                    "${filtered.size} من المحترفين المبدعين المطابقين"
+                } else {
+                    "${filtered.size} matching creative professionals"
+                }
             )
         }
 
@@ -200,7 +476,17 @@ fun DiscoveryScreen(
             }
             is UiState.Success -> {
                 if (filtered.isEmpty()) {
-                    item { VnEmptyState(icon = Icons.Filled.PersonSearch) }
+                    item {
+                        VnEmptyState(
+                            icon = Icons.Filled.PersonSearch,
+                            title = if (isArabic) "لا توجد ملفات مطابقة" else "No matching professionals",
+                            body = if (isArabic) {
+                                "جرّب مسح البحث أو اختيار فئة إبداعية أخرى."
+                            } else {
+                                "Try clearing your search or selecting another category."
+                            }
+                        )
+                    }
                 } else {
                     items(filtered, key = { it.userId }) { profile ->
                         VnCard(
@@ -256,7 +542,13 @@ fun DiscoveryScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 profile.skills.take(5).forEach { skill ->
-                                    Surface(shape = RoundedCornerShape(6.dp), color = VnSurfaceElevated) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = VnSurfaceElevated,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .clickable { query = skill }
+                                    ) {
                                         Text(
                                             text = skill,
                                             style = MaterialTheme.typography.labelSmall,
@@ -275,7 +567,7 @@ fun DiscoveryScreen(
                                         .clickable { onProfileSelected(profile) }
                                 ) {
                                     Text(
-                                        text = "View Profile",
+                                        text = if (isArabic) "عرض الملف" else "View Profile",
                                         style = MaterialTheme.typography.labelLarge,
                                         color = VnWhite,
                                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)

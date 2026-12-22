@@ -33,6 +33,7 @@ jobs:
           gradle-version: '9.3.1'
 
       - name: Accept Android SDK licenses and install required SDK packages
+        shell: bash
         run: |
           SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
@@ -43,20 +44,56 @@ jobs:
             CMDLINE_BIN="$(command -v sdkmanager || find "$SDK_ROOT" -name sdkmanager -type f 2>/dev/null | head -n 1)"
           fi
 
-          yes | "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1 || true
+          # Accept all SDK licenses safely without failing on broken pipe from `yes`
+          set +e
+          set +o pipefail
+          yes | "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" --licenses > /dev/null 2>&1
+          set -e
 
+          # Parse both major compileSdk and optional minorApiLevel (e.g. release(37) { minorApiLevel = 0 } -> android-37.0)
           COMPILE_SDK=$(grep -Eo 'release\([0-9]+\)' app/build.gradle.kts | grep -Eo '[0-9]+' | head -n 1)
           COMPILE_SDK="${COMPILE_SDK:-36}"
-          echo "Detected compileSdk=$COMPILE_SDK"
+          MINOR_SDK=$(grep -Eo 'minorApiLevel\s*=\s*[0-9]+' app/build.gradle.kts | grep -Eo '[0-9]+' | head -n 1)
+          echo "Detected compileSdk=${COMPILE_SDK} minorApiLevel=${MINOR_SDK:-none}"
 
-          "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-${COMPILE_SDK}" \
-            "build-tools;${COMPILE_SDK}.0.0" || \
-          "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" \
-            "platform-tools" \
-            "platforms;android-${COMPILE_SDK}" \
-            "build-tools;36.0.0"
+          "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" "platform-tools" || true
+
+          # Build ordered candidate list for platform & build-tools
+          PLATFORM_CANDIDATES=()
+          if [ -n "$MINOR_SDK" ]; then
+            PLATFORM_CANDIDATES+=("platforms;android-${COMPILE_SDK}.${MINOR_SDK}")
+          fi
+          PLATFORM_CANDIDATES+=("platforms;android-${COMPILE_SDK}.0" "platforms;android-${COMPILE_SDK}")
+
+          PLATFORM_INSTALLED=""
+          for pkg in "${PLATFORM_CANDIDATES[@]}"; do
+            if "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" "$pkg"; then
+              PLATFORM_INSTALLED="$pkg"
+              echo "Installed $pkg"
+              break
+            fi
+          done
+
+          # Fallback: search default & preview channels for any matching android-${COMPILE_SDK}* platform
+          if [ -z "$PLATFORM_INSTALLED" ]; then
+            for ch in 0 1 2 3; do
+              MATCH=$("$CMDLINE_BIN" --sdk_root="$SDK_ROOT" --channel="$ch" --list 2>/dev/null \
+                | awk '{print $1}' | grep -E "^platforms;android-${COMPILE_SDK}(\\.[0-9]+)?$" | head -n 1 || true)
+              if [ -n "$MATCH" ]; then
+                echo "Found $MATCH on channel $ch"
+                "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" --channel="$ch" "$MATCH" && PLATFORM_INSTALLED="$MATCH" && break
+              fi
+            done
+          fi
+
+          if [ -z "$PLATFORM_INSTALLED" ]; then
+            echo "::warning::Could not pre-install Android platform ${COMPILE_SDK} via sdkmanager; Gradle will attempt auto-download."
+          fi
+
+          # Install matching build-tools (with fallback to 36.0.0)
+          if ! "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" "build-tools;${COMPILE_SDK}.0.0"; then
+            "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" "build-tools;36.0.0" || true
+          fi
 
       - name: Ensure .env and debug.keystore exist
         run: |
