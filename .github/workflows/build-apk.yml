@@ -120,11 +120,19 @@ jobs:
         shell: bash
         run: |
           set -o pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          echo "sdk.dir=$SDK_ROOT" > local.properties
+          echo "=== Installed platforms & build-tools ==="
+          ls -la "$SDK_ROOT/platforms" "$SDK_ROOT/build-tools" 2>&1 || true
+          echo "google-services.json present: $(test -f app/google-services.json && echo yes || echo no)"
           if ! gradle :app:assembleDebug --stacktrace 2>&1 | tee /tmp/gradle-build.log; then
             echo "### Gradle Build Failure Tail" >> "$GITHUB_STEP_SUMMARY"
             echo '```text' >> "$GITHUB_STEP_SUMMARY"
             tail -n 100 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
+            grep -E "FAILURE:|What went wrong:|> .*|error:|e: file:" /tmp/gradle-build.log | tail -n 30 | while IFS= read -r line; do
+              echo "::error::$line"
+            done || true
             exit 1
           fi
 

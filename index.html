@@ -24,7 +24,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="docs/styles.css" />
+  <style>
+    html,body{margin:0;padding:0;background:#0B0B0D;color:#FFFFFF;font-family:'Plus Jakarta Sans','Cairo',sans-serif}
+    button{background:transparent;color:inherit;border:0;font:inherit;cursor:pointer}
+    .splash{position:fixed;inset:0;z-index:999;display:grid;place-items:center;background:#0D0D10}
+    .splash.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+    .app-topbar{position:sticky;top:0;z-index:50;height:64px;padding:0 16px;display:flex;align-items:center;justify-content:space-between;background:rgba(11,11,13,.92);border-bottom:1px solid rgba(255,255,255,.08)}
+    .drawer,.modal-backdrop,.drawer-backdrop{display:none}
+    .drawer.is-open,.drawer-backdrop.is-open,.modal-backdrop.is-open{display:flex}
+  </style>
+  <link rel="stylesheet" href="docs/styles.css?v=20261222v5" />
 </head>
 <body data-asset-base="docs/assets" data-sw-path="./docs/sw.js">
   <div id="splash" class="splash" aria-label="VN Digital loading">
@@ -83,6 +92,6 @@
   <div id="modalBackdrop" class="modal-backdrop"><div id="modalBody" class="modal"></div></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="docs/app.js"></script>
+  <script type="module" src="docs/app.js?v=20261222v5"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-import { VN_FIREBASE_CONFIG, VN_FIRESTORE_DATABASE_ID, VN_OWNER_EMAIL } from "./firebase-config.js";
-import { STARTER_PROFILES, STARTER_POSTS, STARTER_PROJECTS, STARTER_JOBS } from "./data.js";
+import { VN_FIREBASE_CONFIG, VN_FIRESTORE_DATABASE_ID, VN_OWNER_EMAIL } from "./firebase-config.js?v=20261222v5";
+import { STARTER_PROFILES, STARTER_POSTS, STARTER_PROJECTS, STARTER_JOBS } from "./data.js?v=20261222v5";
 
 const LOCAL_KEY = "vn_digital_local_state_v3";
 

@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -58,7 +57,6 @@ import com.example.data.LocalVnStrings
 import com.example.data.PortfolioProject
 import com.example.data.UiState
 import com.example.data.VnDirectoryData
-import com.example.ui.components.VnCard
 import com.example.ui.components.VnEmptyState
 import com.example.ui.components.VnFilterChip
 import com.example.ui.components.VnSectionHeader
@@ -69,6 +67,36 @@ import com.example.ui.theme.VnRed
 import com.example.ui.theme.VnSurface
 import com.example.ui.theme.VnSurfaceElevated
 import com.example.ui.theme.VnWhite
+
+private val PORTFOLIO_FILTER_CATEGORIES = listOf(
+    "All",
+    "Advertising",
+    "UI/UX",
+    "Motion",
+    "Branding",
+    "Photography"
+)
+
+private fun matchesPortfolioFilter(project: PortfolioProject, filter: String): Boolean {
+    if (filter == "All") return true
+    val cat = project.category.lowercase()
+    val blob = buildString {
+        append(project.category).append(' ')
+        append(project.title).append(' ')
+        append(project.description).append(' ')
+        append(project.skills.joinToString(" ")).append(' ')
+        append(project.tools.joinToString(" "))
+    }.lowercase()
+
+    return when (filter) {
+        "Advertising" -> cat.contains("advertis") || blob.contains("campaign") || blob.contains("advertis") || blob.contains("marketing")
+        "UI/UX" -> cat.contains("ui/ux") || cat.contains("ui") || blob.contains("ui/ux") || blob.contains("ux") || blob.contains("ui systems") || blob.contains("figma")
+        "Motion" -> cat.contains("motion") || cat.contains("video") || blob.contains("motion") || blob.contains("3d") || blob.contains("after effects") || blob.contains("cinema 4d")
+        "Branding" -> cat.contains("brand") || cat == "design" || blob.contains("brand identity") || blob.contains("packaging") || blob.contains("identity")
+        "Photography" -> cat.contains("photo") || blob.contains("photo") || blob.contains("editorial") || blob.contains("lighting")
+        else -> cat.contains(filter.lowercase())
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -88,10 +116,13 @@ fun PortfolioScreen(
     onDeleteProject: (String) -> Unit
 ) {
     val strings = LocalVnStrings.current
+    val isArabic = strings.langCode == "ar"
     val context = LocalContext.current
     var selectedCategory by remember { mutableStateOf("All") }
     var showAddDialog by remember { mutableStateOf(false) }
     var activeProject by remember { mutableStateOf<PortfolioProject?>(null) }
+
+    val allProjects = (projectsState as? UiState.Success)?.data.orEmpty()
 
     Box(modifier = Modifier.fillMaxSize().background(VnBlack)) {
         LazyColumn(
@@ -102,24 +133,27 @@ fun PortfolioScreen(
             item {
                 VnSectionHeader(
                     title = strings.navPortfolio,
-                    subtitle = "Case studies, brand identities & production reels"
+                    subtitle = if (isArabic) {
+                        "تصفية الأعمال حسب الإعلان وUI/UX والحركة والهوية البصرية"
+                    } else {
+                        "Filter case studies by Advertising, UI/UX, Motion & Branding"
+                    }
                 )
             }
 
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    item {
+                    items(PORTFOLIO_FILTER_CATEGORIES) { cat ->
+                        val count = allProjects.count { matchesPortfolioFilter(it, cat) }
+                        val label = when {
+                            cat == "All" && isArabic -> "${strings.all} ($count)"
+                            else -> "$cat ($count)"
+                        }
                         VnFilterChip(
-                            label = strings.all,
-                            selected = selectedCategory == "All",
-                            onClick = { selectedCategory = "All" }
-                        )
-                    }
-                    items(VnDirectoryData.allCategoryNames) { cat ->
-                        VnFilterChip(
-                            label = cat,
+                            label = label,
                             selected = selectedCategory == cat,
-                            onClick = { selectedCategory = cat }
+                            onClick = { selectedCategory = cat },
+                            modifier = Modifier.testTag("portfolio_filter_${cat.lowercase().replace("/", "_")}")
                         )
                     }
                 }
@@ -139,11 +173,28 @@ fun PortfolioScreen(
                     }
                 }
                 is UiState.Success -> {
-                    val filtered = if (selectedCategory == "All") projectsState.data
-                    else projectsState.data.filter { it.category.equals(selectedCategory, ignoreCase = true) }
+                    val filtered = projectsState.data.filter { matchesPortfolioFilter(it, selectedCategory) }
 
                     if (filtered.isEmpty()) {
-                        item { VnEmptyState(icon = Icons.Filled.Collections) }
+                        item {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                VnEmptyState(
+                                    icon = Icons.Filled.Collections,
+                                    title = if (isArabic) "لا توجد أعمال في فئة $selectedCategory" else "No $selectedCategory projects yet",
+                                    body = if (isArabic) "أضف أول مشروع أو اعرض جميع الأعمال." else "Publish a project in this category or view all work."
+                                )
+                                TextButton(
+                                    onClick = { selectedCategory = "All" },
+                                    modifier = Modifier.testTag("portfolio_reset_filter")
+                                ) {
+                                    Text(if (isArabic) "عرض جميع الأعمال" else "Show all projects", color = VnRed)
+                                }
+                            }
+                        }
                     } else {
                         items(filtered, key = { it.id }) { project ->
                             Surface(
@@ -331,11 +382,13 @@ private fun AddProjectDialog(
 ) {
     val strings = LocalVnStrings.current
     var title by remember { mutableStateOf("") }
-    var category by remember { mutableStateOf("Design") }
+    var category by remember { mutableStateOf("Branding") }
     var clientType by remember { mutableStateOf("Luxury Retail") }
     var description by remember { mutableStateOf("") }
     var toolsText by remember { mutableStateOf("Figma, Blender") }
     var imageKey by remember { mutableStateOf("branding") }
+
+    val createCategories = listOf("Advertising", "UI/UX", "Motion", "Branding", "Photography")
 
     AlertDialog(
         containerColor = VnSurface,
@@ -351,7 +404,7 @@ private fun AddProjectDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(VnDirectoryData.allCategoryNames) { cat ->
+                    items(createCategories) { cat ->
                         VnFilterChip(label = cat, selected = category == cat, onClick = { category = cat })
                     }
                 }

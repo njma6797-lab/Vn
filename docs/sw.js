@@ -1,29 +1,14 @@
-const CACHE_NAME = "vn-digital-shell-v3";
+const CACHE_NAME = "vn-digital-shell-v5";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) =>
-      cache.addAll([
-        "./",
-        "./index.html",
-        "./styles.css",
-        "./app.js",
-        "./data.js",
-        "./firebase-config.js",
-        "./firebase-client.js",
-        "./manifest.json",
-        "./assets/brand/vn-logo.png",
-        "./assets/og/vn-social-cover.png"
-      ]).catch(() => {})
-    )
-  );
+  event.waitUntil(caches.open(CACHE_NAME));
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+      Promise.all(keys.map((k) => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
@@ -33,8 +18,9 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET" || req.url.includes("firestore.googleapis.com") || req.url.includes("identitytoolkit")) {
     return;
   }
+  // Always fetch fresh network assets first so style/script updates show immediately
   event.respondWith(
-    fetch(req).catch(() => caches.match(req))
+    fetch(req, { cache: "no-store" }).catch(() => caches.match(req))
   );
 });
 

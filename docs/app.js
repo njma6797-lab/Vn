@@ -1,6 +1,6 @@
-import { CATEGORIES, ALL_ROLES, COUNTRIES, QUICK_ROLES, DICT } from "./data.js";
-import { VnCloudBridge } from "./firebase-client.js";
-import { VN_OFFICIAL_DOMAIN, VN_OWNER_EMAIL, VN_RELEASES_URL } from "./firebase-config.js";
+import { CATEGORIES, ALL_ROLES, COUNTRIES, QUICK_ROLES, DICT } from "./data.js?v=20261222v5";
+import { VnCloudBridge } from "./firebase-client.js?v=20261222v5";
+import { VN_OFFICIAL_DOMAIN, VN_OWNER_EMAIL, VN_RELEASES_URL } from "./firebase-config.js?v=20261222v5";
 
 // Support serving from BOTH repo root ("docs/...") AND ./docs ("./")
 const ASSET_BASE = document.body.dataset.assetBase || "assets";
@@ -19,7 +19,28 @@ let reducedMotion = localStorage.getItem("vn_reduced_motion") === "1";
 let route = "feed";
 let dirQuery = "";
 let dirCategory = "ALL";
+let portfolioFilter = "All";
 let activeConvId = "conv_welcome";
+
+const PORTFOLIO_FILTERS = ["All", "Advertising", "UI/UX", "Motion", "Branding", "Photography"];
+
+function matchesPortfolioCategory(project, filter) {
+  if (filter === "All") return true;
+  const cat = String(project.category || "").toLowerCase();
+  const blob = [
+    project.category || "",
+    project.title || "",
+    project.description || "",
+    ...(project.skills || []),
+    ...(project.tools || [])
+  ].join(" ").toLowerCase();
+  if (filter === "Advertising") return cat.includes("advertis") || blob.includes("campaign") || blob.includes("advertis") || blob.includes("marketing");
+  if (filter === "UI/UX") return cat.includes("ui/ux") || blob.includes("ui/ux") || blob.includes("ui systems") || blob.includes("figma");
+  if (filter === "Motion") return cat.includes("motion") || cat.includes("video") || blob.includes("motion") || blob.includes("3d") || blob.includes("after effects") || blob.includes("cinema 4d");
+  if (filter === "Branding") return cat.includes("brand") || cat === "design" || blob.includes("brand identity") || blob.includes("packaging") || blob.includes("identity");
+  if (filter === "Photography") return cat.includes("photo") || blob.includes("photo") || blob.includes("editorial") || blob.includes("lighting");
+  return cat.includes(filter.toLowerCase());
+}
 let msgUnsub = null;
 let activeMessages = [];
 let notifBannerDismissed = localStorage.getItem("vn_notif_banner_dismissed") === "1";
@@ -349,13 +370,21 @@ function renderDiscovery() {
 }
 
 function renderPortfolio() {
+  const filtered = snap.projects.filter((p) => matchesPortfolioCategory(p, portfolioFilter));
   return `
     <div class="section-head">
-      <div><h2>${esc(t("navPortfolio"))}</h2><p>${snap.projects.length} ${esc(lang === "ar" ? "مشروعاً منشوراً" : "published case studies")}</p></div>
+      <div><h2>${esc(t("navPortfolio"))}</h2><p>${filtered.length}/${snap.projects.length} ${esc(lang === "ar" ? "مشروعاً" : "case studies")}</p></div>
       <button type="button" class="btn btn--primary" id="newProjectBtn">${esc(t("addProject"))}</button>
     </div>
+    <div class="chip-row">
+      ${PORTFOLIO_FILTERS.map((cat) => {
+        const count = snap.projects.filter((p) => matchesPortfolioCategory(p, cat)).length;
+        const label = cat === "All" && lang === "ar" ? `${t("all")} (${count})` : `${cat} (${count})`;
+        return `<button type="button" class="chip ${portfolioFilter === cat ? "is-active" : ""}" data-proj-filter="${esc(cat)}">${esc(label)}</button>`;
+      }).join("")}
+    </div>
     <div class="grid-2">
-      ${snap.projects.map((p) => `
+      ${filtered.length ? filtered.map((p) => `
         <article class="vn-card" style="padding:0;overflow:hidden">
           <img src="${IMAGE_MAP[p.imageKey] || IMAGE_MAP.branding}" alt="${esc(p.title)}" style="width:100%;height:200px;object-fit:cover" />
           <div style="padding:16px;display:flex;flex-direction:column;gap:10px">
@@ -369,7 +398,12 @@ function renderPortfolio() {
             <button type="button" class="btn btn--ghost btn--sm" data-share="${esc(`${VN_OFFICIAL_DOMAIN}/#/project/${p.slug}`)}">↗ /project/${esc(p.slug)}</button>
           </div>
         </article>
-      `).join("")}
+      `).join("") : `
+        <div class="vn-card" style="grid-column:1/-1;text-align:center;padding:32px">
+          <p style="color:var(--vn-gray)">${esc(lang === "ar" ? `لا توجد مشاريع في فئة ${portfolioFilter} حالياً.` : `No ${portfolioFilter} projects published yet.`)}</p>
+          <div><button type="button" class="btn btn--ghost btn--sm" id="resetProjFilter">${esc(lang === "ar" ? "عرض الكل" : "Show all projects")}</button></div>
+        </div>
+      `}
     </div>
   `;
 }
@@ -691,13 +725,18 @@ function renderApp() {
     })
   );
 
-  // Portfolio
+  // Portfolio filters & add modal
+  mainEl.querySelectorAll("[data-proj-filter]").forEach((btn) =>
+    btn.addEventListener("click", () => { portfolioFilter = btn.dataset.projFilter; renderApp(); })
+  );
+  document.getElementById("resetProjFilter")?.addEventListener("click", () => { portfolioFilter = "All"; renderApp(); });
+
   document.getElementById("newProjectBtn")?.addEventListener("click", () => {
     openModal(`
       <h3 style="font-family:var(--font-display)">${esc(t("addProject"))}</h3>
       <form id="projForm" style="display:flex;flex-direction:column;gap:10px">
         <div class="field"><label>Project Title</label><input class="input" name="title" required /></div>
-        <div class="field"><label>Category</label><select class="select" name="category">${Object.keys(CATEGORIES).map((c) => `<option>${esc(c)}</option>`).join("")}</select></div>
+        <div class="field"><label>Category</label><select class="select" name="category">${PORTFOLIO_FILTERS.slice(1).map((c) => `<option>${esc(c)}</option>`).join("")}</select></div>
         <div class="field"><label>Description</label><textarea class="textarea" name="description" required></textarea></div>
         <div class="field"><label>Tools (comma-separated)</label><input class="input" name="tools" placeholder="Figma, Blender, After Effects" /></div>
         <div style="display:flex;gap:8px;justify-content:flex-end">
