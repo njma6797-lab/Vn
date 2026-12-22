@@ -94,7 +94,7 @@ fun onGoogleSignInClicked(
     onAuthCancelled: () -> Unit = {}
 ) {
     if (!FirebaseEnvironment.isConfigured(context)) {
-        onAuthError("Firebase is not configured in this build. Continue in Local Mode or supply google-services.json.")
+        onAuthError("Firebase is not connected in this build. Supply app/google-services.json and rebuild.")
         return
     }
     val activity = context.findActivity() ?: run {

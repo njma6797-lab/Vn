@@ -1,16 +1,19 @@
 {
-  "name": "VN DIGITAL — Global Creative Professional Network",
+  "name": "VN DIGITAL",
   "short_name": "VN DIGITAL",
   "description": "The Global Network for Creative Professionals. CREATE. CONNECT. INSPIRE.",
   "start_url": "./",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#0B0B0D",
-  "theme_color": "#FF321F",
+  "theme_color": "#FF3B1F",
+  "orientation": "portrait-primary",
   "icons": [
     {
-      "src": "assets/brand/vn-logo.png",
+      "src": "./assets/brand/vn-logo.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }

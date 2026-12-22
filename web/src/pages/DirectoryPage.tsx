@@ -1,0 +1,231 @@
+import React, { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { Compass, MessageSquare, Search, X } from 'lucide-react';
+import { useApp } from '../app/AppContext';
+import { Avatar, EmptyState, SectionHeader, VerificationBadge } from '../components/UiPrimitives';
+import {
+  ALL_CATEGORY_NAMES,
+  ALL_SPECIALIZATIONS,
+  CREATIVE_CATEGORIES,
+  QUICK_ROLE_FILTERS,
+} from '../config/directory';
+import { startOrGetConversationDoc } from '../services/firestoreService';
+import type { PublicProfile } from '../types/models';
+
+export const DirectoryPage: React.FC = () => {
+  const { handle, strings, profiles, user, setSelectedPeer, setActiveConversation, showToast } = useApp();
+  const navigate = useNavigate();
+
+  const [query, setQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [selectedRole, setSelectedRole] = useState<string>('');
+
+  const q = query.trim().toLowerCase();
+
+  const filteredRoles = useMemo(() => {
+    return ALL_SPECIALIZATIONS.filter((role) => {
+      if (selectedCategory !== 'All' && !CREATIVE_CATEGORIES[selectedCategory]?.includes(role)) {
+        return false;
+      }
+      if (!q) return true;
+      return role.toLowerCase().includes(q);
+    });
+  }, [q, selectedCategory]);
+
+  const filteredProfiles = useMemo(() => {
+    return profiles.filter((p) => {
+      if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
+      if (selectedRole && p.specialization !== selectedRole) return false;
+      if (!q) return true;
+      const hay = `${p.fullName} ${p.username} ${p.headline} ${p.category} ${p.specialization} ${p.country} ${p.skills.join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [profiles, q, selectedCategory, selectedRole]);
+
+  const handleMessage = async (peer: PublicProfile) => {
+    if (!handle || !user) return;
+    try {
+      const conv = await startOrGetConversationDoc(handle.db, user.uid, peer);
+      setActiveConversation(conv);
+      navigate('/messages');
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to start conversation');
+    }
+  };
+
+  return (
+    <div className="stack">
+      <SectionHeader
+        title={strings.navDirectory}
+        subtitle={`${filteredRoles.length} / ${ALL_SPECIALIZATIONS.length} specializations · ${filteredProfiles.length} live members`}
+      />
+
+      <div className="card stack">
+        <div className="search-wrap">
+          <Search size={18} />
+          <input
+            className="input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={strings.searchHint}
+            aria-label={strings.searchHint}
+          />
+          {query && (
+            <button
+              type="button"
+              className="search-clear"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <div className="row wrap">
+          <button
+            type="button"
+            className={`chip${selectedCategory === 'All' ? ' active' : ''}`}
+            onClick={() => {
+              setSelectedCategory('All');
+              setSelectedRole('');
+            }}
+          >
+            {strings.all}
+          </button>
+          {ALL_CATEGORY_NAMES.map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              className={`chip${selectedCategory === cat ? ' active' : ''}`}
+              onClick={() => {
+                setSelectedCategory(cat);
+                setSelectedRole('');
+              }}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+
+        <div>
+          <div className="small muted" style={{ marginBottom: 8 }}>
+            Quick roles:
+          </div>
+          <div className="row wrap">
+            {QUICK_ROLE_FILTERS.map((role) => (
+              <button
+                key={role}
+                type="button"
+                className={`chip${selectedRole === role ? ' active' : ''}`}
+                style={{ minHeight: 34, fontSize: 12 }}
+                onClick={() => setSelectedRole((prev) => (prev === role ? '' : role))}
+              >
+                {role}
+              </button>
+            ))}
+            {(query || selectedRole || selectedCategory !== 'All') && (
+              <button
+                type="button"
+                className="btn-outline"
+                style={{ minHeight: 34 }}
+                onClick={() => {
+                  setQuery('');
+                  setSelectedCategory('All');
+                  setSelectedRole('');
+                }}
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      <div className="card">
+        <h2 style={{ margin: '0 0 12px', fontSize: 16, fontFamily: 'var(--vn-font-display)' }}>
+          Creative Specializations ({filteredRoles.length})
+        </h2>
+        <div className="row wrap">
+          {filteredRoles.map((role) => (
+            <button
+              key={role}
+              type="button"
+              className={`tag${selectedRole === role ? ' tag-red' : ''}`}
+              style={{ cursor: 'pointer', padding: '7px 12px' }}
+              onClick={() => setSelectedRole((prev) => (prev === role ? '' : role))}
+            >
+              {role}
+            </button>
+          ))}
+          {filteredRoles.length === 0 && <span className="muted small">No roles match “{query}”.</span>}
+        </div>
+      </div>
+
+      {filteredProfiles.length === 0 ? (
+        <EmptyState
+          icon={<Compass size={26} />}
+          title="No matching members yet"
+          body={
+            profiles.length === 0
+              ? 'No profiles exist in Firestore yet. Sign in and complete your profile to appear in the global directory.'
+              : 'Try clearing your role or search filter.'
+          }
+        />
+      ) : (
+        <div className="grid-2">
+          {filteredProfiles.map((p) => (
+            <article key={p.id} className="card stack">
+              <div className="row-between">
+                <div className="row">
+                  <Avatar name={p.fullName} accent={p.verificationLevel !== 'none'} size={44} />
+                  <div>
+                    <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                      <strong>{p.fullName}</strong>
+                      <VerificationBadge level={p.verificationLevel} />
+                    </div>
+                    <div className="small muted">@{p.username} · {p.country}</div>
+                  </div>
+                </div>
+                <span className="tag">{p.availability.replace(/_/g, ' ')}</span>
+              </div>
+
+              <div>
+                <div style={{ fontWeight: 600, fontSize: 14 }}>{p.specialization}</div>
+                {p.headline && <p className="small muted" style={{ margin: '4px 0 0' }}>{p.headline}</p>}
+              </div>
+
+              {p.skills.length > 0 && (
+                <div className="row wrap">
+                  {p.skills.slice(0, 6).map((s) => (
+                    <span key={s} className="tag">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="row" style={{ marginTop: 'auto' }}>
+                <button
+                  type="button"
+                  className="btn-outline"
+                  onClick={() => {
+                    setSelectedPeer(p);
+                    navigate('/profile');
+                  }}
+                >
+                  View Profile
+                </button>
+                {user && p.userId !== user.uid && (
+                  <button type="button" className="btn-primary" onClick={() => void handleMessage(p)}>
+                    <MessageSquare size={15} /> Message
+                  </button>
+                )}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};

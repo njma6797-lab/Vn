@@ -3,7 +3,6 @@ package com.example.ui.screens
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -40,24 +39,17 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Login
 import androidx.compose.material.icons.filled.OpenInNew
-import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.outlined.Business
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -75,13 +67,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
@@ -99,27 +89,11 @@ import com.example.ui.theme.VnSurface
 import com.example.ui.theme.VnSurfaceElevated
 import com.example.ui.theme.VnWhite
 
-private data class AccountPreviewOption(
-    val key: String,
-    val labelEn: String,
-    val labelAr: String,
-    val icon: ImageVector
-)
-
-private val accountModes = listOf(
-    AccountPreviewOption("professional", "Professional", "محترف مبدع", Icons.Outlined.Person),
-    AccountPreviewOption("business", "Brand / Agency", "شركة / علامة", Icons.Outlined.Business),
-    AccountPreviewOption("vn_applicant", "Team Applicant", "متقدم للفريق", Icons.Outlined.Groups),
-    AccountPreviewOption("vn_team", "Verified Member", "عضو موثق", Icons.Outlined.Verified)
-)
-
 @Composable
 fun AuthScreen(
-    isFirebaseConfigured: Boolean,
     language: String,
     onLanguageChange: (String) -> Unit,
-    onAuthSuccess: () -> Unit,
-    onEnterLocalMode: () -> Unit
+    onAuthSuccess: () -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -129,13 +103,11 @@ fun AuthScreen(
 
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
-    var selectedMode by remember { mutableStateOf("professional") }
     var showCloudDiagnostics by remember { mutableStateOf(false) }
     var contentVisible by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { contentVisible = true }
 
-    // Subtle ambient Ken Burns drift + radial crimson glow pulse
     val infiniteTransition = rememberInfiniteTransition(label = "auth_ambient")
     val heroScale by infiniteTransition.animateFloat(
         initialValue = 1.0f,
@@ -161,7 +133,6 @@ fun AuthScreen(
             .fillMaxSize()
             .background(VnBlack)
     ) {
-        // Animated editorial hero background
         Image(
             painter = painterResource(id = R.drawable.img_vn_social_cover),
             contentDescription = "VN Digital Global Creative Network",
@@ -176,7 +147,6 @@ fun AuthScreen(
                 }
         )
 
-        // Cinematic dark gradient veil + subtle breathing crimson rim light
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -206,7 +176,6 @@ fun AuthScreen(
                 .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
         ) {
-            // Top Brand & Controls Bar
             Row(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
@@ -237,7 +206,6 @@ fun AuthScreen(
                                 color = VnRed
                             )
                         }
-                        // Live Cloud Status Indicator
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -247,14 +215,10 @@ fun AuthScreen(
                                 modifier = Modifier
                                     .size(6.dp)
                                     .clip(CircleShape)
-                                    .background(if (isFirebaseConfigured) VnEmerald else VnRed)
+                                    .background(VnEmerald)
                             )
                             Text(
-                                text = if (isFirebaseConfigured) {
-                                    if (isArabic) "السحابة متصلة" else "Cloud Live"
-                                } else {
-                                    if (isArabic) "الوضع المحلي" else "Local Mode"
-                                },
+                                text = if (isArabic) "السحابة متصلة" else "Firebase Live",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = VnGray
                             )
@@ -293,7 +257,6 @@ fun AuthScreen(
 
             Spacer(Modifier.height(104.dp))
 
-            // Staggered Animated Headline & Auth Card
             AnimatedVisibility(
                 visible = contentVisible,
                 enter = fadeIn(tween(500)) + slideInVertically(tween(550)) { it / 6 }
@@ -343,7 +306,6 @@ fun AuthScreen(
 
             Spacer(Modifier.height(18.dp))
 
-            // Interactive Creative Disciplines Strip
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 20.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -383,7 +345,6 @@ fun AuthScreen(
 
             Spacer(Modifier.height(20.dp))
 
-            // Glassmorphic Sign-In Card (#151518 surface)
             Surface(
                 shape = RoundedCornerShape(24.dp),
                 color = VnSurface.copy(alpha = 0.94f),
@@ -399,7 +360,7 @@ fun AuthScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = if (isArabic) "اختر مسارك الإبداعي" else "Select Your Workspace",
+                            text = if (isArabic) "الدخول إلى الشبكة" else "Sign in to VN Digital",
                             style = MaterialTheme.typography.titleMedium,
                             color = VnWhite
                         )
@@ -422,107 +383,32 @@ fun AuthScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(8.dp))
+                    Spacer(Modifier.height(10.dp))
 
-                    // Account Type Mode Selector
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(accountModes) { option ->
-                            val selected = selectedMode == option.key
-                            val bg by animateColorAsState(
-                                targetValue = if (selected) VnRed.copy(alpha = 0.18f) else VnSurfaceElevated,
-                                label = "mode_bg"
-                            )
-                            val border by animateColorAsState(
-                                targetValue = if (selected) VnRed else VnBorder,
-                                label = "mode_border"
-                            )
-                            Surface(
-                                shape = RoundedCornerShape(12.dp),
-                                color = bg,
-                                border = BorderStroke(1.dp, border),
-                                modifier = Modifier
-                                    .height(48.dp)
-                                    .clickable { selectedMode = option.key }
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    modifier = Modifier.padding(horizontal = 12.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = option.icon,
-                                        contentDescription = null,
-                                        tint = if (selected) VnRed else VnGray,
-                                        modifier = Modifier.size(16.dp)
-                                    )
-                                    Text(
-                                        text = if (isArabic) option.labelAr else option.labelEn,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = if (selected) VnWhite else VnGray,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(16.dp))
-
-                    // Safe Firebase Status Banner
-                    if (!isFirebaseConfigured) {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = Color(0xFF211312),
-                            border = BorderStroke(1.dp, VnRed.copy(alpha = 0.42f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 14.dp)
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = VnEmerald.copy(alpha = 0.08f),
+                        border = BorderStroke(1.dp, VnEmerald.copy(alpha = 0.35f)),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 14.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.padding(12.dp)
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.padding(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.CloudOff,
-                                    contentDescription = "Offline configuration notice",
-                                    tint = VnRed,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = strings.firebaseNotConfiguredBanner,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = VnWhite
-                                )
-                            }
-                        }
-                    } else {
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = VnEmerald.copy(alpha = 0.08f),
-                            border = BorderStroke(1.dp, VnEmerald.copy(alpha = 0.35f)),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 14.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                modifier = Modifier.padding(12.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Filled.CloudDone,
-                                    contentDescription = "Cloud Firestore ready",
-                                    tint = VnEmerald,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(
-                                    text = strings.firebaseConnectedLabel,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = VnWhite
-                                )
-                            }
+                            Icon(
+                                imageVector = Icons.Filled.CloudDone,
+                                contentDescription = "Cloud Firestore ready",
+                                tint = VnEmerald,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = strings.firebaseConnectedLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = VnWhite
+                            )
                         }
                     }
 
@@ -544,102 +430,71 @@ fun AuthScreen(
                         }
                     }
 
-                    if (isFirebaseConfigured) {
-                        Button(
-                            onClick = {
-                                errorMessage = null
-                                isLoading = true
-                                onGoogleSignInClicked(
-                                    context = context,
-                                    credentialManager = credentialManager,
-                                    onAuthSuccess = {
-                                        isLoading = false
-                                        onAuthSuccess()
-                                    },
-                                    onAuthError = { msg ->
-                                        isLoading = false
-                                        errorMessage = msg
-                                    },
-                                    scope = scope,
-                                    onAuthCancelled = { isLoading = false }
-                                )
-                            },
-                            enabled = !isLoading,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = VnRed,
-                                contentColor = VnWhite
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .testTag("google_sign_in_button")
-                        ) {
-                            if (isLoading) {
-                                CircularProgressIndicator(
-                                    color = VnWhite,
-                                    strokeWidth = 2.dp,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Filled.Login,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    text = strings.signInWithGoogle,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-                            }
-                        }
-                    } else {
-                        Button(
-                            onClick = onEnterLocalMode,
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = VnRed,
-                                contentColor = VnWhite
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(54.dp)
-                                .testTag("local_mode_button")
-                        ) {
+                    Button(
+                        onClick = {
+                            errorMessage = null
+                            isLoading = true
+                            onGoogleSignInClicked(
+                                context = context,
+                                credentialManager = credentialManager,
+                                onAuthSuccess = {
+                                    isLoading = false
+                                    onAuthSuccess()
+                                },
+                                onAuthError = { msg ->
+                                    isLoading = false
+                                    errorMessage = msg
+                                },
+                                scope = scope,
+                                onAuthCancelled = { isLoading = false }
+                            )
+                        },
+                        enabled = !isLoading,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = VnRed,
+                            contentColor = VnWhite
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp)
+                            .testTag("google_sign_in_button")
+                    ) {
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                color = VnWhite,
+                                strokeWidth = 2.dp,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        } else {
                             Icon(
-                                imageVector = Icons.Filled.PlayArrow,
+                                imageVector = Icons.Filled.Login,
                                 contentDescription = null,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                text = strings.continueLocalMode,
+                                text = strings.signInWithGoogle,
                                 style = MaterialTheme.typography.titleMedium
                             )
                         }
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedButton(
-                            onClick = { showCloudDiagnostics = true },
-                            shape = RoundedCornerShape(14.dp),
-                            border = BorderStroke(1.dp, VnBorder),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(48.dp)
-                        ) {
-                            Text(
-                                text = if (isArabic) "تفعيل السحابة وGoogle Sign-In" else "How to Enable Google Sign-In",
-                                color = VnGray,
-                                style = MaterialTheme.typography.labelLarge
-                            )
-                        }
                     }
+
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        text = if (isArabic) {
+                            "يتم تسجيل الدخول عبر Google Sign-In المفعّل على Firebase. لا يوجد وضع تجريبي أو محلي."
+                        } else {
+                            "Authenticated directly via Firebase Google Sign-In. No guest or local mode is enabled."
+                        },
+                        style = MaterialTheme.typography.labelSmall,
+                        color = VnGray
+                    )
                 }
             }
 
             Spacer(Modifier.height(16.dp))
 
-            // Footer: Official Web Portal Link
             Row(
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
@@ -678,9 +533,9 @@ fun AuthScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = if (isFirebaseConfigured) Icons.Filled.CheckCircle else Icons.Filled.CloudOff,
+                        imageVector = Icons.Filled.CheckCircle,
                         contentDescription = null,
-                        tint = if (isFirebaseConfigured) VnEmerald else VnRed
+                        tint = VnEmerald
                     )
                     Text(
                         text = if (isArabic) "حالة الربط السحابي" else "Cloud Connection Status",
@@ -691,11 +546,7 @@ fun AuthScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (isFirebaseConfigured) {
-                            "Firebase Auth (Credential Manager) and Cloud Firestore are active and verified in this build."
-                        } else {
-                            "google-services.json is absent in this build. The app runs safely in Local Mode without crashes. To enable Google Sign-In and live Firestore sync, add your Firebase app/google-services.json and rebuild."
-                        },
+                        text = "Firebase Auth (Google Sign-In via Credential Manager) and Cloud Firestore are initialized. Email/Password auth, Storage, Cloud Functions, App Check, and FCM are not provisioned automatically and require manual setup in Firebase Console.",
                         style = MaterialTheme.typography.bodySmall,
                         color = VnGray
                     )

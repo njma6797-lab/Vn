@@ -219,6 +219,5 @@ data class SessionUser(
     val uid: String,
     val displayName: String,
     val email: String,
-    val isEmailVerified: Boolean,
-    val isLocalMode: Boolean
+    val isEmailVerified: Boolean
 )

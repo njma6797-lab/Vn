@@ -64,7 +64,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.LocalVnStrings
-import com.example.ui.components.LocalModeBanner
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VnAvatar
 import com.example.ui.components.VnLogoMark
@@ -280,9 +279,6 @@ fun VnAppShell(
                         onNotificationsClick = { navigateTo(VnRoutes.NOTIFICATIONS) },
                         onProfileClick = { navigateTo(VnRoutes.PROFILE) }
                     )
-                    if (!viewModel.isRemoteBacked) {
-                        LocalModeBanner(text = strings.firebaseNotConfiguredBanner)
-                    }
                 }
             }
         ) { innerPadding ->

@@ -44,8 +44,7 @@ class VnViewModel(
 ) : ViewModel() {
 
     val isVerifiedOwner: Boolean =
-        !user.isLocalMode &&
-            user.isEmailVerified &&
+        user.isEmailVerified &&
             user.email.equals(VnDirectoryData.OWNER_EMAIL, ignoreCase = true)
 
     val isRemoteBacked: Boolean = repository.isRemoteBacked
@@ -129,11 +128,11 @@ class VnViewModel(
             userId = user.uid,
             fullName = user.displayName.ifBlank { "Creative Member" },
             username = "member_${user.uid.take(5)}",
-            headline = "Creative Professional • VN Digital",
-            bio = "Building bold creative systems across the globe.",
+            headline = "",
+            bio = "",
             category = "Creative Advertising",
             specialization = "Creative Director",
-            skills = listOf("Branding", "Creative Strategy"),
+            skills = emptyList(),
             country = "United Kingdom",
             availability = "available",
             verificationLevel = if (isVerifiedOwner) "vn_owner" else "none"

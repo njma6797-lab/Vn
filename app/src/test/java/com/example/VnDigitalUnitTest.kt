@@ -3,9 +3,6 @@ package com.example
 import com.example.data.SessionUser
 import com.example.data.VnDirectoryData
 import com.example.data.VnStrings
-import com.example.data.firebase.VnLocalRepository
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,8 +11,9 @@ import org.junit.Test
 class VnDigitalUnitTest {
 
     @Test
-    fun `directory contains all five core creative categories`() {
+    fun `directory contains all five core creative categories and thirty four specializations`() {
         assertEquals(5, VnDirectoryData.allCategoryNames.size)
+        assertEquals(34, VnDirectoryData.allSpecializations.size)
         assertTrue(VnDirectoryData.allSpecializations.contains("Creative Director"))
         assertTrue(VnDirectoryData.allSpecializations.contains("Digital Marketing Specialist"))
         assertTrue(VnDirectoryData.allSpecializations.contains("Commercial Photographer"))
@@ -24,41 +22,31 @@ class VnDigitalUnitTest {
     }
 
     @Test
-    fun `localization packs provide English and Arabic brand strings`() {
+    fun `localization packs provide English and Arabic brand and Firebase-required strings`() {
         assertEquals("en", VnStrings.English.langCode)
         assertEquals("ar", VnStrings.Arabic.langCode)
         assertTrue(VnStrings.Arabic.tagline.isNotBlank())
+        assertTrue(VnStrings.English.firebaseNotConnectedTitle.contains("Firebase"))
+        assertTrue(VnStrings.Arabic.firebaseNotConnectedTitle.contains("Firebase"))
         assertTrue(VnStrings.English.joinTeamReviewNotice.contains("VN team"))
     }
 
     @Test
-    fun `local repository supports offline GitHub workflow without Firebase`() = runTest {
-        val repo = VnLocalRepository()
-        assertFalse(repo.isRemoteBacked)
-        val guest = SessionUser(
-            uid = "guest_1",
-            displayName = "Test Creative",
-            email = "",
-            isEmailVerified = false,
-            isLocalMode = true
+    fun `owner verification strictly requires verified email matching official owner address`() {
+        val verifiedOwner = SessionUser(
+            uid = "u_owner",
+            displayName = "Owner",
+            email = VnDirectoryData.OWNER_EMAIL,
+            isEmailVerified = true
         )
-        repo.ensureUserBootstrapped(guest, "en")
-        val profile = repo.observeProfiles().first().first { it.userId == "guest_1" }
+        val unverifiedOwner = verifiedOwner.copy(isEmailVerified = false)
+        val regularMember = verifiedOwner.copy(email = "creator@example.com")
 
-        val postResult = repo.createPost(profile, "project", "New Identity", "Minimal obsidian visual system.", "branding")
-        assertTrue(postResult.isSuccess)
-        val posts = repo.observePosts().first()
-        assertTrue(posts.any { it.title == "New Identity" })
+        fun isOwner(user: SessionUser): Boolean =
+            user.isEmailVerified && user.email.equals(VnDirectoryData.OWNER_EMAIL, ignoreCase = true)
 
-        val teamResult = repo.submitTeamApplication(
-            applicant = profile,
-            specialization = "Art Director",
-            experienceYears = 5,
-            skills = listOf("Art Direction"),
-            portfolioUrl = "https://vndigital.duckdns.org",
-            message = "Ready to collaborate on global creative campaigns."
-        )
-        assertTrue(teamResult.isSuccess)
-        assertEquals(1, repo.observeTeamApplications("guest_1", false).first().size)
+        assertTrue(isOwner(verifiedOwner))
+        assertFalse(isOwner(unverifiedOwner))
+        assertFalse(isOwner(regularMember))
     }
 }

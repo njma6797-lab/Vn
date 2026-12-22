@@ -8,6 +8,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -21,7 +22,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.SessionUser
 import com.example.data.firebase.FirebaseEnvironment
 import com.example.data.firebase.VnFirestoreRepository
-import com.example.data.firebase.VnLocalRepository
 import com.example.data.firebase.attemptAutoSignIn
 import com.example.data.firebase.signOutSafely
 import com.example.data.prefs.AppPreferences
@@ -29,6 +29,7 @@ import com.example.ui.VnAppShell
 import com.example.ui.VnViewModel
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.CinematicSplashScreen
+import com.example.ui.screens.FirebaseRequiredScreen
 import com.example.ui.theme.VNDigitalTheme
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
@@ -45,16 +46,29 @@ class MainActivity : ComponentActivity() {
             val scope = rememberCoroutineScope()
             val preferences = remember(context) { AppPreferences(context.applicationContext) }
             val credentialManager = remember(context) { CredentialManager.create(context) }
-            val isFirebaseConfigured = remember(context) { FirebaseEnvironment.isConfigured(context) }
+
+            var configCheckNonce by remember { mutableIntStateOf(0) }
+            val isFirebaseConfigured = remember(context, configCheckNonce) {
+                FirebaseEnvironment.isConfigured(context)
+            }
+            val databaseId = remember(context, configCheckNonce) {
+                FirebaseEnvironment.getDatabaseId(context)
+            }
+            val webClientId = remember(context, configCheckNonce) {
+                FirebaseEnvironment.getWebClientId(context)
+            }
+            val firestoreDb = remember(context, configCheckNonce) {
+                FirebaseEnvironment.getFirestoreOrNull(context)
+            }
+            val firebaseReady = isFirebaseConfigured && firestoreDb != null && !webClientId.isNullOrBlank()
 
             val language by preferences.languageFlow.collectAsStateWithLifecycle(initialValue = "en")
             val reducedMotion by preferences.reducedMotionFlow.collectAsStateWithLifecycle(initialValue = false)
 
             var showSplash by remember { mutableStateOf(true) }
-            var localSessionActive by remember { mutableStateOf(false) }
-            var firebaseUser by remember {
+            var firebaseUser by remember(firebaseReady) {
                 mutableStateOf(
-                    if (isFirebaseConfigured) {
+                    if (firebaseReady) {
                         try {
                             Firebase.auth.currentUser
                         } catch (_: Exception) {
@@ -64,9 +78,9 @@ class MainActivity : ComponentActivity() {
                 )
             }
 
-            // Listen to Firebase Auth state changes only when Firebase is initialized
-            DisposableEffect(isFirebaseConfigured) {
-                if (!isFirebaseConfigured) {
+            // Listen to Firebase Auth state changes only when Firebase is ready
+            DisposableEffect(firebaseReady) {
+                if (!firebaseReady) {
                     onDispose { }
                 } else {
                     val listener = FirebaseAuth.AuthStateListener { auth ->
@@ -77,9 +91,9 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Silent auto sign-in when Firebase is configured
-            LaunchedEffect(isFirebaseConfigured, showSplash) {
-                if (!showSplash && isFirebaseConfigured && firebaseUser == null) {
+            // Silent auto sign-in when Firebase is ready
+            LaunchedEffect(firebaseReady, showSplash) {
+                if (!showSplash && firebaseReady && firebaseUser == null) {
                     attemptAutoSignIn(
                         context = context,
                         credentialManager = credentialManager,
@@ -90,28 +104,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            val sessionUser: SessionUser? = when {
-                isFirebaseConfigured && firebaseUser != null -> {
-                    val u = firebaseUser!!
-                    SessionUser(
-                        uid = u.uid,
-                        displayName = u.displayName ?: "Creative Member",
-                        email = u.email.orEmpty(),
-                        isEmailVerified = u.isEmailVerified,
-                        isLocalMode = false
-                    )
-                }
-                !isFirebaseConfigured && localSessionActive -> {
-                    SessionUser(
-                        uid = "local_guest_vn",
-                        displayName = "Creative Guest",
-                        email = "",
-                        isEmailVerified = false,
-                        isLocalMode = true
-                    )
-                }
-                else -> null
-            }
+            val sessionUser: SessionUser? = if (firebaseReady && firebaseUser != null) {
+                val u = firebaseUser!!
+                SessionUser(
+                    uid = u.uid,
+                    displayName = u.displayName ?: "Creative Member",
+                    email = u.email.orEmpty(),
+                    isEmailVerified = u.isEmailVerified
+                )
+            } else null
 
             VNDigitalTheme(language = language) {
                 when {
@@ -121,30 +122,34 @@ class MainActivity : ComponentActivity() {
                             onFinished = { showSplash = false }
                         )
                     }
+                    !firebaseReady -> {
+                        FirebaseRequiredScreen(
+                            hasFirebaseApp = isFirebaseConfigured,
+                            hasDatabaseId = !databaseId.isNullOrBlank(),
+                            hasWebClientId = !webClientId.isNullOrBlank(),
+                            language = language,
+                            onLanguageChange = { lang ->
+                                scope.launch { preferences.setLanguage(lang) }
+                            },
+                            onRetryCheck = { configCheckNonce++ }
+                        )
+                    }
                     sessionUser == null -> {
                         AuthScreen(
-                            isFirebaseConfigured = isFirebaseConfigured,
                             language = language,
                             onLanguageChange = { lang ->
                                 scope.launch { preferences.setLanguage(lang) }
                             },
                             onAuthSuccess = {
-                                if (isFirebaseConfigured) {
-                                    firebaseUser = Firebase.auth.currentUser
-                                }
-                            },
-                            onEnterLocalMode = { localSessionActive = true }
+                                firebaseUser = Firebase.auth.currentUser
+                            }
                         )
                     }
                     else -> {
+                        val db = firestoreDb!!
                         key(sessionUser.uid) {
-                            val repository = remember(sessionUser.uid, isFirebaseConfigured) {
-                                val db = FirebaseEnvironment.getFirestoreOrNull(context)
-                                if (!sessionUser.isLocalMode && db != null) {
-                                    VnFirestoreRepository(context.applicationContext, db)
-                                } else {
-                                    VnLocalRepository()
-                                }
+                            val repository = remember(sessionUser.uid, db) {
+                                VnFirestoreRepository(context.applicationContext, db)
                             }
                             val vnViewModel: VnViewModel = viewModel(
                                 key = sessionUser.uid,
@@ -161,16 +166,12 @@ class MainActivity : ComponentActivity() {
                             VnAppShell(
                                 viewModel = vnViewModel,
                                 onSignOut = {
-                                    if (sessionUser.isLocalMode) {
-                                        localSessionActive = false
-                                    } else {
-                                        signOutSafely(
-                                            context = context,
-                                            credentialManager = credentialManager,
-                                            scope = scope,
-                                            onSignOutComplete = { firebaseUser = null }
-                                        )
-                                    }
+                                    signOutSafely(
+                                        context = context,
+                                        credentialManager = credentialManager,
+                                        scope = scope,
+                                        onSignOutComplete = { firebaseUser = null }
+                                    )
                                 }
                             )
                         }

@@ -320,31 +320,3 @@ fun VnEmptyState(
         Text(text = body, style = MaterialTheme.typography.bodySmall, color = VnGray)
     }
 }
-
-@Composable
-fun LocalModeBanner(
-    text: String,
-    modifier: Modifier = Modifier
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = modifier
-            .fillMaxWidth()
-            .background(Color(0xFF231311))
-            .border(0.8.dp, VnRed.copy(alpha = 0.4f))
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(8.dp)
-                .clip(CircleShape)
-                .background(VnRed)
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
-            color = VnWhite
-        )
-    }
-}
