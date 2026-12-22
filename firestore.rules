@@ -33,6 +33,16 @@ service cloud.firestore {
       return arr is list && arr.size() <= maxSize && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 60));
     }
 
+    function isValidImageUrlOrEmpty(val, maxLen) {
+      return val is string && val.size() <= maxLen && (
+        val.size() == 0 ||
+        (val.size() >= 8 && val[0:8] == 'https://') ||
+        (val.size() >= 22 && val[0:22] == 'data:image/png;base64,') ||
+        (val.size() >= 23 && val[0:23] == 'data:image/jpeg;base64,') ||
+        (val.size() >= 23 && val[0:23] == 'data:image/webp;base64,')
+      );
+    }
+
     // Owner/admin check: requires trusted /admins/{uid} document OR verified official owner email
     function isAdmin() {
       return isSignedIn() && (
@@ -66,7 +76,10 @@ service cloud.firestore {
              isValidStringList(data.skills, 20) &&
              data.country is string && data.country.size() <= 80 &&
              data.availability in ['available', 'open_to_offers', 'booked'] &&
-             data.verificationLevel in ['none', 'identity', 'professional', 'vn_team', 'vn_owner'] &&
+             data.verificationLevel in ['none', 'identity', 'professional', 'vn_team', 'vn_admin', 'vn_owner'] &&
+             (!('avatarDataUrl' in data) || isValidImageUrlOrEmpty(data.avatarDataUrl, 120000)) &&
+             (!('bannerDataUrl' in data) || isValidImageUrlOrEmpty(data.bannerDataUrl, 250000)) &&
+             (!('cvSummary' in data) || (data.cvSummary is string && data.cvSummary.size() <= 1500)) &&
              data.portfolioCount is int && data.portfolioCount >= 0 &&
              data.followersCount is int && data.followersCount >= 0 &&
              isValidTimestamp(data.createdAt) &&
@@ -260,7 +273,7 @@ service cloud.firestore {
                        incoming().portfolioCount == 0 &&
                        incoming().followersCount == 0 &&
                        incoming().keys().hasAll(['userId', 'fullName', 'username', 'headline', 'bio', 'category', 'specialization', 'skills', 'country', 'availability', 'verificationLevel', 'portfolioCount', 'followersCount', 'createdAt', 'updatedAt']) &&
-                       incoming().keys().hasOnly(['userId', 'fullName', 'username', 'headline', 'bio', 'category', 'specialization', 'skills', 'country', 'availability', 'verificationLevel', 'portfolioCount', 'followersCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'fullName', 'username', 'headline', 'bio', 'category', 'specialization', 'skills', 'country', 'availability', 'verificationLevel', 'avatarDataUrl', 'bannerDataUrl', 'cvSummary', 'portfolioCount', 'followersCount', 'createdAt', 'updatedAt']) &&
                        isValidPublicProfile(incoming());
 
       allow update: if isSignedIn() && isValidId(userId) && isValidPublicProfile(incoming()) && (
@@ -268,7 +281,7 @@ service cloud.firestore {
          incoming().userId == existing().userId &&
          incoming().createdAt == existing().createdAt &&
          incoming().verificationLevel == existing().verificationLevel &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'headline', 'bio', 'category', 'specialization', 'skills', 'country', 'availability', 'updatedAt'])) ||
+         incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'username', 'headline', 'bio', 'category', 'specialization', 'skills', 'country', 'availability', 'avatarDataUrl', 'bannerDataUrl', 'cvSummary', 'updatedAt'])) ||
         isAdmin()
       );
 
@@ -287,7 +300,7 @@ service cloud.firestore {
                          incoming().authorVerification == 'none' ||
                          (exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)) &&
                           incoming().authorVerification == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.verificationLevel) ||
-                         (isAdmin() && incoming().authorVerification in ['none', 'vn_owner'])
+                         (isAdmin() && incoming().authorVerification in ['none', 'vn_owner', 'vn_admin'])
                        ) &&
                        incoming().likesCount == 0 &&
                        incoming().commentsCount == 0 &&

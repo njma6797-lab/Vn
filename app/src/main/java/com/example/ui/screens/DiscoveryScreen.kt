@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,6 +64,11 @@ import com.example.ui.components.VnCard
 import com.example.ui.components.VnEmptyState
 import com.example.ui.components.VnFilterChip
 import com.example.ui.components.VnSectionHeader
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import com.example.ui.components.sortProfilesByRole
 import com.example.ui.theme.VnBlack
 import com.example.ui.theme.VnBorder
 import com.example.ui.theme.VnGray
@@ -70,6 +76,7 @@ import com.example.ui.theme.VnRed
 import com.example.ui.theme.VnSurface
 import com.example.ui.theme.VnSurfaceElevated
 import com.example.ui.theme.VnWhite
+import com.example.util.rememberDataUrlImageBitmap
 
 private data class DirectoryRoleEntry(
     val category: String,
@@ -121,7 +128,7 @@ fun DiscoveryScreen(
     val filtered by remember(profiles, query, selectedCategory) {
         derivedStateOf {
             val q = query.trim().lowercase()
-            profiles.filter { p ->
+            val matches = profiles.filter { p ->
                 val matchCat = selectedCategory == "All" ||
                     p.category.equals(selectedCategory, ignoreCase = true)
                 val matchQuery = q.isBlank() ||
@@ -130,9 +137,12 @@ fun DiscoveryScreen(
                     p.specialization.lowercase().contains(q) ||
                     p.category.lowercase().contains(q) ||
                     p.country.lowercase().contains(q) ||
+                    p.cvSummary.lowercase().contains(q) ||
+                    p.headline.lowercase().contains(q) ||
                     p.skills.any { it.lowercase().contains(q) }
                 matchCat && matchQuery
             }
+            sortProfilesByRole(matches)
         }
     }
 
@@ -489,28 +499,51 @@ fun DiscoveryScreen(
                     }
                 } else {
                     items(filtered, key = { it.userId }) { profile ->
+                        val bannerBmp = rememberDataUrlImageBitmap(profile.bannerDataUrl)
                         VnCard(
                             modifier = Modifier.clickable { onProfileSelected(profile) }
                         ) {
+                            if (bannerBmp != null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(64.dp)
+                                        .clip(RoundedCornerShape(12.dp))
+                                ) {
+                                    Image(
+                                        bitmap = bannerBmp,
+                                        contentDescription = profile.fullName,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(Brush.verticalGradient(listOf(Color.Transparent, VnSurface)))
+                                    )
+                                }
+                                Spacer(Modifier.height(10.dp))
+                            }
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 VnAvatar(
                                     name = profile.fullName,
                                     size = 50.dp,
-                                    accentRing = profile.verificationLevel != "none"
+                                    accentRing = profile.verificationLevel != "none",
+                                    avatarDataUrl = profile.avatarDataUrl,
+                                    verificationLevel = profile.verificationLevel
                                 )
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = profile.fullName,
-                                            style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                                            color = VnWhite
-                                        )
-                                        VerificationBadge(level = profile.verificationLevel)
-                                    }
+                                    Text(
+                                        text = profile.fullName,
+                                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                        color = VnWhite,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Spacer(Modifier.height(2.dp))
+                                    VerificationBadge(level = profile.verificationLevel, showLabel = true)
+                                    Spacer(Modifier.height(2.dp))
                                     Text(
                                         text = profile.specialization,
                                         style = MaterialTheme.typography.labelLarge,
@@ -534,8 +567,17 @@ fun DiscoveryScreen(
                                 AvailabilityPill(status = profile.availability)
                             }
 
-                            Spacer(Modifier.height(10.dp))
-                            Text(profile.bio, style = MaterialTheme.typography.bodySmall, color = VnGray)
+                            val excerpt = profile.cvSummary.ifBlank { profile.headline.ifBlank { profile.bio } }
+                            if (excerpt.isNotBlank()) {
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = excerpt,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = VnGray,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                             Spacer(Modifier.height(10.dp))
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),

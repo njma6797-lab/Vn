@@ -22,7 +22,7 @@ import { BrandMark } from '../components/BrandMark';
 import { Avatar, VerificationBadge } from '../components/UiPrimitives';
 
 export const AppLayout: React.FC = () => {
-  const { strings, language, setLanguage, currentProfile, notifications, isVerifiedOwner, dataError, toast, signOut } =
+  const { strings, language, setLanguage, currentProfile, notifications, dataError, toast, signOut } =
     useApp();
   const [drawerOpen, setDrawerOpen] = useState(false);
   const navigate = useNavigate();
@@ -110,7 +110,13 @@ export const AppLayout: React.FC = () => {
             onClick={() => navigate('/profile')}
             aria-label="Profile"
           >
-            <Avatar name={currentProfile?.fullName ?? 'VN'} accent size={32} />
+            <Avatar
+              name={currentProfile?.fullName ?? 'VN'}
+              src={currentProfile?.avatarDataUrl}
+              level={currentProfile?.verificationLevel}
+              accent
+              size={32}
+            />
           </button>
         </div>
       </header>
@@ -146,7 +152,13 @@ export const AppLayout: React.FC = () => {
                 }}
               >
                 <div className="row">
-                  <Avatar name={currentProfile.fullName} accent size={40} />
+                  <Avatar
+                    name={currentProfile.fullName}
+                    src={currentProfile.avatarDataUrl}
+                    level={currentProfile.verificationLevel}
+                    accent
+                    size={40}
+                  />
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 700, fontSize: 14 }}>{currentProfile.fullName}</div>
                     <div className="muted small">@{currentProfile.username}</div>
@@ -187,17 +199,15 @@ export const AppLayout: React.FC = () => {
               <span>{strings.navProfile}</span>
             </NavLink>
 
-            {isVerifiedOwner && (
-              <NavLink
-                to="/owner"
-                onClick={() => setDrawerOpen(false)}
-                className={({ isActive }) => `drawer-link${isActive ? ' active' : ''}`}
-                style={{ color: 'var(--vn-red)' }}
-              >
-                <LayoutDashboard size={18} />
-                <span>{strings.navOwnerCenter}</span>
-              </NavLink>
-            )}
+            <NavLink
+              to="/owner"
+              onClick={() => setDrawerOpen(false)}
+              className={({ isActive }) => `drawer-link${isActive ? ' active' : ''}`}
+              style={{ color: '#fbbf24' }}
+            >
+              <LayoutDashboard size={18} />
+              <span>{strings.navOwnerCenter}</span>
+            </NavLink>
 
             <div className="divider" />
             <button

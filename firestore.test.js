@@ -484,3 +484,70 @@ test("Job applications enforce real job existence and matching posterId", async 
   );
 });
 
+test("Profile supports avatar/banner/CV while keeping vn_admin strictly owner-assigned", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const verifiedOwner = testEnv
+    .authenticatedContext(OWNER_UID, { email: "njma6797@gmail.com", email_verified: true })
+    .firestore();
+  const now = new Date(Date.now() - 1000);
+
+  await assertSucceeds(
+    aliceDb.collection("publicProfiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      fullName: "Alice Creator",
+      username: "alice_vn",
+      headline: "Motion Designer",
+      bio: "Designing campaigns worldwide.",
+      category: "Design",
+      specialization: "Motion Designer",
+      skills: ["Motion"],
+      country: "Egypt",
+      availability: "available",
+      verificationLevel: "none",
+      portfolioCount: 0,
+      followersCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid base64 image Data URLs and CV summary succeed
+  await assertSucceeds(
+    aliceDb.collection("publicProfiles").doc(ALICE_UID).update({
+      avatarDataUrl: "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/",
+      bannerDataUrl: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ",
+      cvSummary: "8+ years leading creative campaigns across Cairo and Dubai.",
+      updatedAt: now,
+    })
+  );
+
+  // Invalid javascript:/http: URL rejected
+  await assertFails(
+    aliceDb.collection("publicProfiles").doc(ALICE_UID).update({
+      avatarDataUrl: "javascript:alert(1)",
+      updatedAt: now,
+    })
+  );
+
+  // Regular user cannot self-assign vn_admin
+  await assertFails(
+    aliceDb.collection("publicProfiles").doc(ALICE_UID).update({
+      verificationLevel: "vn_admin",
+      updatedAt: now,
+    })
+  );
+
+  // Verified owner can assign vn_admin (Moderator) and vn_team (Worker)
+  await assertSucceeds(
+    verifiedOwner.collection("publicProfiles").doc(ALICE_UID).update({
+      verificationLevel: "vn_admin",
+      updatedAt: now,
+    })
+  );
+  await assertSucceeds(
+    verifiedOwner.collection("publicProfiles").doc(ALICE_UID).update({
+      verificationLevel: "vn_team",
+      updatedAt: now,
+    })
+  );
+});

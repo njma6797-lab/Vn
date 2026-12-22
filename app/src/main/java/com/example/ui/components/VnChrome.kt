@@ -60,6 +60,8 @@ fun VnTopBar(
     onSearchClick: () -> Unit,
     onNotificationsClick: () -> Unit,
     onProfileClick: () -> Unit,
+    avatarDataUrl: String = "",
+    verificationLevel: String = "none",
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -160,7 +162,13 @@ fun VnTopBar(
                         .clickable(onClick = onProfileClick)
                         .testTag("top_profile_avatar")
                 ) {
-                    VnAvatar(name = userName, size = 32.dp, accentRing = true)
+                    VnAvatar(
+                        name = userName,
+                        size = 32.dp,
+                        accentRing = true,
+                        avatarDataUrl = avatarDataUrl,
+                        verificationLevel = verificationLevel
+                    )
                 }
             }
             Box(

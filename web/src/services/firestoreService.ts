@@ -261,6 +261,10 @@ export async function ensureUserBootstrapped(
     });
   }
 
+  const isVerifiedOwnerEmail = Boolean(
+    user.emailVerified && user.email?.toLowerCase() === 'njma6797@gmail.com',
+  );
+
   const profileRef = doc(db, 'publicProfiles', uid);
   const profileSnap = await getDoc(profileRef);
   if (!profileSnap.exists()) {
@@ -283,9 +287,26 @@ export async function ensureUserBootstrapped(
       country: 'United Kingdom',
       availability: 'available',
       verificationLevel: 'none',
+      avatarDataUrl: '',
+      bannerDataUrl: '',
+      cvSummary: '',
       portfolioCount: 0,
       followersCount: 0,
       createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    if (isVerifiedOwnerEmail) {
+      await updateDoc(profileRef, {
+        verificationLevel: 'vn_owner',
+        updatedAt: serverTimestamp(),
+      });
+    }
+  } else if (
+    isVerifiedOwnerEmail &&
+    (profileSnap.data() as Record<string, unknown>).verificationLevel !== 'vn_owner'
+  ) {
+    await updateDoc(profileRef, {
+      verificationLevel: 'vn_owner',
       updatedAt: serverTimestamp(),
     });
   }
@@ -302,8 +323,47 @@ export async function updateProfileDoc(db: Firestore, uid: string, profile: Publ
     skills: profile.skills.slice(0, 20),
     country: profile.country.trim().slice(0, 80),
     availability: profile.availability,
+    avatarDataUrl: (profile.avatarDataUrl ?? '').slice(0, 120000),
+    bannerDataUrl: (profile.bannerDataUrl ?? '').slice(0, 250000),
+    cvSummary: (profile.cvSummary ?? '').trim().slice(0, 1500),
     updatedAt: serverTimestamp(),
   });
+}
+
+export async function updateProfileMediaDoc(
+  db: Firestore,
+  uid: string,
+  patch: { avatarDataUrl?: string; bannerDataUrl?: string },
+): Promise<void> {
+  const payload: Record<string, unknown> = { updatedAt: serverTimestamp() };
+  if (patch.avatarDataUrl !== undefined) {
+    payload.avatarDataUrl = patch.avatarDataUrl.slice(0, 120000);
+  }
+  if (patch.bannerDataUrl !== undefined) {
+    payload.bannerDataUrl = patch.bannerDataUrl.slice(0, 250000);
+  }
+  await updateDoc(doc(db, 'publicProfiles', uid), payload);
+}
+
+export async function updateMemberRoleDoc(
+  db: Firestore,
+  actorId: string,
+  targetUid: string,
+  targetName: string,
+  newLevel: PublicProfile['verificationLevel'],
+): Promise<void> {
+  await updateDoc(doc(db, 'publicProfiles', targetUid), {
+    verificationLevel: newLevel,
+    updatedAt: serverTimestamp(),
+  });
+  await writeAuditLog(
+    db,
+    actorId,
+    `role_set_${newLevel}`,
+    'publicProfile',
+    targetUid,
+    `Set ${targetName} badge to ${newLevel}`,
+  );
 }
 
 export async function createPostDoc(

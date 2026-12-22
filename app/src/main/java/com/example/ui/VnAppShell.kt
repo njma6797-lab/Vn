@@ -191,7 +191,13 @@ fun VnAppShell(
                             .clickable { navigateTo(VnRoutes.PROFILE) }
                             .padding(12.dp)
                     ) {
-                        VnAvatar(name = profile.fullName, size = 44.dp, accentRing = true)
+                        VnAvatar(
+                            name = profile.fullName,
+                            size = 44.dp,
+                            accentRing = true,
+                            avatarDataUrl = profile.avatarDataUrl,
+                            verificationLevel = profile.verificationLevel
+                        )
                         Spacer(Modifier.width(10.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(profile.fullName, style = MaterialTheme.typography.titleSmall, color = VnWhite)
@@ -274,6 +280,8 @@ fun VnAppShell(
                     VnTopBar(
                         userName = profile.fullName,
                         unreadCount = unreadCount,
+                        avatarDataUrl = profile.avatarDataUrl,
+                        verificationLevel = profile.verificationLevel,
                         onMenuClick = { scope.launch { drawerState.open() } },
                         onSearchClick = { navigateTo(VnRoutes.DISCOVERY) },
                         onNotificationsClick = { navigateTo(VnRoutes.NOTIFICATIONS) },
@@ -291,6 +299,7 @@ fun VnAppShell(
             ) {
                 composable(VnRoutes.FEED) {
                     FeedScreen(
+                        profilesState = profilesState,
                         postsState = postsState,
                         commentsState = commentsState,
                         likedPostIds = likedPostIds,
@@ -301,7 +310,12 @@ fun VnAppShell(
                         onOpenComments = viewModel::setActiveCommentPost,
                         onAddComment = viewModel::addComment,
                         onReportPost = { id, reason -> viewModel.submitReport("post", id, reason) },
-                        onOpenPortfolio = { navigateTo(VnRoutes.PORTFOLIO) }
+                        onOpenPortfolio = { navigateTo(VnRoutes.PORTFOLIO) },
+                        onOpenProfile = { peer ->
+                            viewModel.selectProfilePeer(peer)
+                            navController.navigate(VnRoutes.PROFILE)
+                        },
+                        onStatusMessage = viewModel::showMessage
                     )
                 }
                 composable(VnRoutes.DISCOVERY) {
@@ -355,6 +369,8 @@ fun VnAppShell(
                         profile = active,
                         isOwnProfile = active.userId == viewModel.user.uid,
                         onUpdateProfile = viewModel::updateProfile,
+                        onUpdateProfileMedia = viewModel::updateProfileMedia,
+                        onStatusMessage = viewModel::showMessage,
                         onOpenRecruitment = { navigateTo(VnRoutes.RECRUITMENT) },
                         onOpenVerification = { navigateTo(VnRoutes.VERIFICATION) },
                         onMessagePeer = { peer ->
@@ -392,12 +408,21 @@ fun VnAppShell(
                     OwnerDashboardScreen(
                         isVerifiedOwner = viewModel.isVerifiedOwner,
                         profilesState = profilesState,
+                        postsState = postsState,
                         projectsState = projectsState,
                         jobsState = jobsState,
                         teamAppsState = teamAppsState,
                         verificationReqsState = verificationReqsState,
                         reportsState = reportsState,
                         auditLogsState = auditLogsState,
+                        onOpenProfile = { peer ->
+                            viewModel.selectProfilePeer(peer)
+                            navController.navigate(VnRoutes.PROFILE)
+                        },
+                        onMessagePeer = { peer ->
+                            viewModel.startConversation(peer) { navigateTo(VnRoutes.MESSAGES) }
+                        },
+                        onUpdateMemberRole = viewModel::updateMemberRole,
                         onUpdateTeamApp = viewModel::updateTeamApplicationStatus,
                         onReviewVerification = viewModel::reviewVerificationRequest,
                         onResolveReport = viewModel::updateReportStatus

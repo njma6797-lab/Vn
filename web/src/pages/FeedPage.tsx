@@ -1,15 +1,27 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Bookmark,
+  Copy,
+  Download,
   Flag,
   Heart,
   MessageCircle,
   Newspaper,
   Plus,
   Send,
+  Share2,
+  Users,
 } from 'lucide-react';
 import { useApp } from '../app/AppContext';
-import { Avatar, EmptyState, Modal, SectionHeader, VerificationBadge } from '../components/UiPrimitives';
+import {
+  Avatar,
+  EmptyState,
+  Modal,
+  SectionHeader,
+  VerificationBadge,
+  sortProfilesByRole,
+} from '../components/UiPrimitives';
 import { PROJECT_IMAGE_KEYS, resolveImageKey } from '../config/directory';
 import {
   addCommentDoc,
@@ -18,12 +30,31 @@ import {
   subscribeComments,
   toggleLikePostDoc,
 } from '../services/firestoreService';
-import type { PostComment, PostType } from '../types/models';
+import {
+  SHARE_URL,
+  downloadCardPng,
+  generatePostShareCard,
+  shareCardNative,
+} from '../utils/shareCard';
+import type { FeedPost, PostComment, PostType } from '../types/models';
 
 const POST_TYPES: PostType[] = ['update', 'project', 'case_study', 'achievement', 'job', 'announcement'];
 
 export const FeedPage: React.FC = () => {
-  const { handle, strings, posts, currentProfile, savedPostIds, toggleSavedPost, showToast } = useApp();
+  const {
+    handle,
+    language,
+    strings,
+    profiles,
+    posts,
+    currentProfile,
+    savedPostIds,
+    toggleSavedPost,
+    setSelectedPeer,
+    showToast,
+  } = useApp();
+  const navigate = useNavigate();
+
   const [showCreate, setShowCreate] = useState(false);
   const [likedIds, setLikedIds] = useState<string[]>([]);
   const [title, setTitle] = useState('');
@@ -36,6 +67,16 @@ export const FeedPage: React.FC = () => {
   const [comments, setComments] = useState<PostComment[]>([]);
   const [commentText, setCommentText] = useState('');
 
+  const [sharePost, setSharePost] = useState<FeedPost | null>(null);
+  const [shareCardUrl, setShareCardUrl] = useState<string>('');
+  const [generatingCard, setGeneratingCard] = useState(false);
+
+  const spotlightProfiles = useMemo(() => sortProfilesByRole(profiles).slice(0, 12), [profiles]);
+  const profileMap = useMemo(
+    () => new Map(profiles.map((p) => [p.userId, p])),
+    [profiles],
+  );
+
   useEffect(() => {
     if (!handle || !commentPostId) {
       setComments([]);
@@ -44,6 +85,22 @@ export const FeedPage: React.FC = () => {
     const unsub = subscribeComments(handle.db, commentPostId, setComments, (msg) => showToast(msg));
     return () => unsub();
   }, [handle, commentPostId, showToast]);
+
+  const openShareCard = async (post: FeedPost) => {
+    setSharePost(post);
+    setShareCardUrl('');
+    setGeneratingCard(true);
+    try {
+      const author = profileMap.get(post.authorId);
+      const cover = post.imageKey ? resolveImageKey(post.imageKey) : author?.bannerDataUrl;
+      const url = await generatePostShareCard(post, author?.avatarDataUrl, cover, language);
+      setShareCardUrl(url);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Unable to generate share card');
+    } finally {
+      setGeneratingCard(false);
+    }
+  };
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -99,7 +156,7 @@ export const FeedPage: React.FC = () => {
     <div className="stack">
       <SectionHeader
         title={strings.navFeed}
-        subtitle={`${posts.length} live posts from Cloud Firestore`}
+        subtitle={`${posts.length} live posts · ${profiles.length} creators`}
         action={
           <button type="button" className="btn-primary" onClick={() => setShowCreate(true)}>
             <Plus size={18} />
@@ -107,6 +164,103 @@ export const FeedPage: React.FC = () => {
           </button>
         }
       />
+
+      {/* Featured Profiles & CVs Spotlight (Owner -> Moderators -> Workers -> Users) */}
+      <section className="stack" style={{ gap: 10 }}>
+        <div className="row-between">
+          <div>
+            <h2 style={{ margin: 0, fontSize: 17, fontFamily: 'var(--vn-font-display)' }}>
+              {strings.spotlightTitle}
+            </h2>
+            <p className="muted small" style={{ margin: '2px 0 0' }}>
+              {strings.spotlightSubtitle}
+            </p>
+          </div>
+          <button type="button" className="chip" onClick={() => navigate('/directory')}>
+            {strings.all} ({profiles.length})
+          </button>
+        </div>
+
+        {spotlightProfiles.length === 0 ? (
+          <EmptyState
+            icon={<Users size={24} />}
+            title={strings.emptyTitle}
+            body={strings.emptyBody}
+          />
+        ) : (
+          <div className="spotlight-strip">
+            {spotlightProfiles.map((p) => {
+              const cardClass =
+                p.verificationLevel === 'vn_owner'
+                  ? 'spotlight-card owner'
+                  : p.verificationLevel === 'vn_admin'
+                    ? 'spotlight-card admin'
+                    : 'spotlight-card';
+              const excerpt = p.cvSummary || p.headline || p.bio;
+              return (
+                <article
+                  key={p.id}
+                  className={cardClass}
+                  onClick={() => {
+                    setSelectedPeer(p);
+                    navigate('/profile');
+                  }}
+                >
+                  <div
+                    className="spotlight-banner"
+                    style={
+                      p.bannerDataUrl
+                        ? { backgroundImage: `url("${p.bannerDataUrl}")` }
+                        : undefined
+                    }
+                  />
+                  <div className="spotlight-body">
+                    <div className="row-between" style={{ alignItems: 'flex-end' }}>
+                      <Avatar
+                        name={p.fullName}
+                        src={p.avatarDataUrl}
+                        level={p.verificationLevel}
+                        size={52}
+                      />
+                      <VerificationBadge level={p.verificationLevel} />
+                    </div>
+                    <div>
+                      <strong style={{ fontSize: 15, display: 'block' }}>{p.fullName}</strong>
+                      <span className="small muted">
+                        {p.specialization} · {p.country}
+                      </span>
+                    </div>
+                    {excerpt && (
+                      <p
+                        className="small muted"
+                        style={{
+                          margin: 0,
+                          lineHeight: 1.45,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {excerpt}
+                      </p>
+                    )}
+                    {p.skills.length > 0 && (
+                      <div className="row wrap" style={{ gap: 6, marginTop: 'auto' }}>
+                        {p.skills.slice(0, 3).map((s) => (
+                          <span key={s} className="tag" style={{ fontSize: 10, padding: '2px 8px' }}>
+                            {s}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </section>
 
       {posts.length === 0 ? (
         <EmptyState
@@ -125,11 +279,26 @@ export const FeedPage: React.FC = () => {
           {posts.map((post) => {
             const liked = likedIds.includes(post.id);
             const saved = savedPostIds.includes(post.id);
+            const author = profileMap.get(post.authorId);
             return (
               <article key={post.id} className="card stack">
                 <div className="row-between">
-                  <div className="row">
-                    <Avatar name={post.authorName} accent={post.authorVerification !== 'none'} />
+                  <div
+                    className="row"
+                    style={{ cursor: author ? 'pointer' : 'default' }}
+                    onClick={() => {
+                      if (author) {
+                        setSelectedPeer(author);
+                        navigate('/profile');
+                      }
+                    }}
+                  >
+                    <Avatar
+                      name={post.authorName}
+                      src={author?.avatarDataUrl}
+                      level={post.authorVerification}
+                      accent={post.authorVerification !== 'none'}
+                    />
                     <div>
                       <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
                         <strong>{post.authorName}</strong>
@@ -183,6 +352,13 @@ export const FeedPage: React.FC = () => {
                       onClick={() => toggleSavedPost(post.id)}
                     >
                       <Bookmark size={15} /> {saved ? 'Saved' : 'Save'}
+                    </button>
+                    <button
+                      type="button"
+                      className="chip"
+                      onClick={() => void openShareCard(post)}
+                    >
+                      <Share2 size={15} /> {strings.shareCard}
                     </button>
                   </div>
                   <button
@@ -293,6 +469,64 @@ export const FeedPage: React.FC = () => {
           </div>
         </Modal>
       )}
+
+      {sharePost && (
+        <Modal title={strings.shareCardTitle} onClose={() => setSharePost(null)}>
+          <div className="stack">
+            {generatingCard || !shareCardUrl ? (
+              <div className="empty-state" style={{ padding: 28 }}>
+                <span className="muted small">Generating 1200×630 share card...</span>
+              </div>
+            ) : (
+              <>
+                <img src={shareCardUrl} alt={sharePost.title} className="share-card-preview" />
+                <div className="row wrap">
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    onClick={() => {
+                      void shareCardNative(
+                        shareCardUrl,
+                        `vn-post-${sharePost.id}.png`,
+                        sharePost.title,
+                        `${sharePost.title} — ${sharePost.authorName} on VN DIGITAL`,
+                      ).then((res) => {
+                        if (res === 'fallback') {
+                          downloadCardPng(shareCardUrl, `vn-post-${sharePost.id}.png`);
+                          showToast('PNG downloaded — attach it with the copied link!');
+                        }
+                      });
+                    }}
+                  >
+                    <Share2 size={16} /> {strings.shareCardNative}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => {
+                      downloadCardPng(shareCardUrl, `vn-post-${sharePost.id}.png`);
+                      showToast('Share card saved');
+                    }}
+                  >
+                    <Download size={16} /> {strings.shareCardDownload}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-outline"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(SHARE_URL);
+                      showToast('Link copied');
+                    }}
+                  >
+                    <Copy size={16} /> {strings.shareCardCopyLink}
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </Modal>
+      )}
     </div>
   );
 };
+

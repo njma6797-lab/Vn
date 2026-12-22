@@ -1,6 +1,6 @@
 package com.example.ui.screens
 
-import android.content.Intent
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -48,6 +48,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,13 +60,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.FeedPost
 import com.example.data.LocalVnStrings
 import com.example.data.PostComment
+import com.example.data.PublicProfile
 import com.example.data.UiState
-import com.example.data.VnDirectoryData
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VnAvatar
 import com.example.ui.components.VnCard
@@ -73,16 +75,23 @@ import com.example.ui.components.VnEmptyState
 import com.example.ui.components.VnFilterChip
 import com.example.ui.components.VnSectionHeader
 import com.example.ui.components.resolveVnDrawable
+import com.example.ui.components.sortProfilesByRole
+import com.example.ui.theme.VnAmber
 import com.example.ui.theme.VnBlack
+import com.example.ui.theme.VnBorder
 import com.example.ui.theme.VnGray
 import com.example.ui.theme.VnRed
 import com.example.ui.theme.VnSurface
 import com.example.ui.theme.VnSurfaceElevated
 import com.example.ui.theme.VnWhite
+import com.example.util.VnShareCardGenerator
+import com.example.util.rememberDataUrlImageBitmap
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FeedScreen(
+    profilesState: UiState<List<PublicProfile>>,
     postsState: UiState<List<FeedPost>>,
     commentsState: UiState<List<PostComment>>,
     likedPostIds: Set<String>,
@@ -93,15 +102,23 @@ fun FeedScreen(
     onOpenComments: (String?) -> Unit,
     onAddComment: (String, String) -> Unit,
     onReportPost: (String, String) -> Unit,
-    onOpenPortfolio: () -> Unit
+    onOpenPortfolio: () -> Unit,
+    onOpenProfile: (PublicProfile) -> Unit,
+    onStatusMessage: (String) -> Unit
 ) {
     val strings = LocalVnStrings.current
+    val isArabic = strings.langCode == "ar"
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     var selectedFilter by remember { mutableStateOf("all") }
     var showComposer by remember { mutableStateOf(false) }
     var activeCommentPost by remember { mutableStateOf<FeedPost?>(null) }
     var reportTargetId by remember { mutableStateOf<String?>(null) }
+
+    val allProfiles = (profilesState as? UiState.Success)?.data.orEmpty()
+    val sortedProfiles = remember(allProfiles) { sortProfilesByRole(allProfiles) }
+    val profileByUid = remember(allProfiles) { allProfiles.associateBy { it.userId } }
 
     val filters = listOf(
         "all" to strings.all,
@@ -122,7 +139,7 @@ fun FeedScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(190.dp)
+                        .height(176.dp)
                         .clip(RoundedCornerShape(22.dp))
                         .clickable(onClick = onOpenPortfolio)
                 ) {
@@ -174,6 +191,30 @@ fun FeedScreen(
                 }
             }
 
+            // Featured Profiles & CVs Carousel (Owner -> Moderators -> Workers -> Users)
+            if (sortedProfiles.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        VnSectionHeader(
+                            title = strings.profilesSpotlightTitle,
+                            subtitle = strings.profilesSpotlightSubtitle
+                        )
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.testTag("feed_profiles_spotlight")
+                        ) {
+                            items(sortedProfiles.take(16), key = { it.userId }) { member ->
+                                ProfileSpotlightCard(
+                                    profile = member,
+                                    viewLabel = strings.viewProfile,
+                                    onClick = { onOpenProfile(member) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             // Filter Chips
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -220,10 +261,13 @@ fun FeedScreen(
                         item { VnEmptyState(icon = Icons.Filled.DynamicFeed) }
                     } else {
                         items(filtered, key = { it.id }) { post ->
+                            val authorProfile = profileByUid[post.authorId]
                             FeedPostCard(
                                 post = post,
+                                authorProfile = authorProfile,
                                 liked = post.id in likedPostIds,
                                 saved = post.id in savedPostIds,
+                                onAuthorClick = { authorProfile?.let(onOpenProfile) },
                                 onLike = { onLikeToggle(post.id) },
                                 onSave = { onSaveToggle(post.id) },
                                 onComment = {
@@ -231,14 +275,18 @@ fun FeedScreen(
                                     onOpenComments(post.id)
                                 },
                                 onShare = {
-                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(
-                                            Intent.EXTRA_TEXT,
-                                            "${post.title}\n${post.body}\n— ${VnDirectoryData.OFFICIAL_DOMAIN}"
-                                        )
+                                    onStatusMessage(strings.shareCardCreating)
+                                    scope.launch {
+                                        VnShareCardGenerator.sharePostCard(
+                                            context = context,
+                                            post = post,
+                                            authorAvatarDataUrl = authorProfile?.avatarDataUrl.orEmpty(),
+                                            authorBannerDataUrl = authorProfile?.bannerDataUrl.orEmpty(),
+                                            isArabic = isArabic
+                                        ).onFailure { err ->
+                                            onStatusMessage(err.localizedMessage ?: "Share failed")
+                                        }
                                     }
-                                    context.startActivity(Intent.createChooser(shareIntent, strings.share))
                                 },
                                 onReport = { reportTargetId = post.id }
                             )
@@ -295,22 +343,146 @@ fun FeedScreen(
 }
 
 @Composable
+private fun ProfileSpotlightCard(
+    profile: PublicProfile,
+    viewLabel: String,
+    onClick: () -> Unit
+) {
+    val bannerBmp = rememberDataUrlImageBitmap(profile.bannerDataUrl)
+    val isOwner = profile.verificationLevel == "vn_owner"
+    val isAdmin = profile.verificationLevel == "vn_admin"
+    val borderColor = when {
+        isOwner -> VnAmber.copy(alpha = 0.7f)
+        isAdmin -> Color(0xFFCBD5E1).copy(alpha = 0.55f)
+        else -> VnBorder
+    }
+
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = VnSurface,
+        border = BorderStroke(if (isOwner) 1.5.dp else 1.dp, borderColor),
+        modifier = Modifier
+            .width(236.dp)
+            .clickable(onClick = onClick)
+            .testTag("spotlight_profile_${profile.userId}")
+    ) {
+        Column {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(66.dp)
+            ) {
+                if (bannerBmp != null) {
+                    Image(
+                        bitmap = bannerBmp,
+                        contentDescription = profile.fullName,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.linearGradient(
+                                    when {
+                                        isOwner -> listOf(VnRed.copy(alpha = 0.55f), VnAmber.copy(alpha = 0.35f), VnSurface)
+                                        isAdmin -> listOf(Color(0xFF64748B).copy(alpha = 0.45f), VnSurface)
+                                        else -> listOf(VnSurfaceElevated, VnSurface)
+                                    }
+                                )
+                            )
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Brush.verticalGradient(listOf(Color.Transparent, VnSurface)))
+                )
+            }
+
+            Column(
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 12.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    VnAvatar(
+                        name = profile.fullName,
+                        size = 44.dp,
+                        avatarDataUrl = profile.avatarDataUrl,
+                        verificationLevel = profile.verificationLevel
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = profile.fullName,
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = VnWhite,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        VerificationBadge(level = profile.verificationLevel, showLabel = true)
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = profile.specialization,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                    color = VnRed,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Spacer(Modifier.height(4.dp))
+                val excerpt = profile.cvSummary.ifBlank { profile.headline.ifBlank { profile.bio } }
+                    .ifBlank { profile.country }
+                Text(
+                    text = excerpt,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = VnGray,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    minLines = 2
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "$viewLabel →",
+                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+                    color = if (isOwner) VnAmber else VnWhite
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun FeedPostCard(
     post: FeedPost,
+    authorProfile: PublicProfile?,
     liked: Boolean,
     saved: Boolean,
+    onAuthorClick: () -> Unit,
     onLike: () -> Unit,
     onSave: () -> Unit,
     onComment: () -> Unit,
     onShare: () -> Unit,
     onReport: () -> Unit
 ) {
+    val effectiveLevel = authorProfile?.verificationLevel ?: post.authorVerification
     VnCard {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onAuthorClick)
         ) {
-            VnAvatar(name = post.authorName, size = 40.dp, accentRing = post.authorVerification != "none")
+            VnAvatar(
+                name = post.authorName,
+                size = 42.dp,
+                accentRing = effectiveLevel != "none",
+                avatarDataUrl = authorProfile?.avatarDataUrl.orEmpty(),
+                verificationLevel = effectiveLevel
+            )
             Spacer(Modifier.width(10.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
@@ -319,15 +491,19 @@ private fun FeedPostCard(
                 ) {
                     Text(
                         text = post.authorName,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = VnWhite
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = VnWhite,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
-                    VerificationBadge(level = post.authorVerification)
+                    VerificationBadge(level = effectiveLevel, showLabel = true)
                 }
                 Text(
-                    text = "${post.authorHeadline} • @${post.authorUsername}",
+                    text = "${post.authorHeadline.ifBlank { authorProfile?.specialization.orEmpty() }} • @${post.authorUsername}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = VnGray
+                    color = VnGray,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Surface(
@@ -407,8 +583,8 @@ private fun FeedPostCard(
                 IconButton(onClick = onShare) {
                     Icon(
                         imageVector = Icons.Outlined.Share,
-                        contentDescription = "Share post",
-                        tint = VnGray
+                        contentDescription = "Share ad card",
+                        tint = VnWhite
                     )
                 }
                 IconButton(onClick = onReport) {

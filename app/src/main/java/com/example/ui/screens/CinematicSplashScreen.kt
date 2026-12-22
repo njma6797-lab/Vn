@@ -79,12 +79,13 @@ fun CinematicSplashScreen(
     onFinished: () -> Unit
 ) {
     val logoAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
-    val logoScale = remember { Animatable(if (reducedMotion) 1f else 0.78f) }
-    val ringScale = remember { Animatable(if (reducedMotion) 1f else 0.55f) }
+    val logoScale = remember { Animatable(if (reducedMotion) 1f else 0.42f) }
+    val ringScale = remember { Animatable(if (reducedMotion) 1f else 0.45f) }
     val ringAlpha = remember { Animatable(if (reducedMotion) 0.35f else 0f) }
-    val beamProgress = remember { Animatable(-0.35f) }
+    val raysAlpha = remember { Animatable(if (reducedMotion) 0f else 0f) }
+    val beamProgress = remember { Animatable(-0.4f) }
     val wordmarkAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
-    val wordmarkOffsetY = remember { Animatable(if (reducedMotion) 0f else 28f) }
+    val wordmarkOffsetY = remember { Animatable(if (reducedMotion) 0f else 32f) }
     val dividerScale = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val sloganAlpha = remember { Animatable(if (reducedMotion) 1f else 0f) }
     val timelineProgress = remember { Animatable(if (reducedMotion) 1f else 0f) }
@@ -99,40 +100,46 @@ fun CinematicSplashScreen(
 
     LaunchedEffect(reducedMotion) {
         if (reducedMotion) {
-            delay(550L)
+            delay(500L)
             finishOnce()
         } else {
             launch {
-                timelineProgress.animateTo(1f, tween(2150, easing = LinearEasing))
-            }
-            delay(90L)
-            launch {
-                logoAlpha.animateTo(1f, tween(480, easing = FastOutSlowInEasing))
+                timelineProgress.animateTo(1f, tween(2100, easing = LinearEasing))
             }
             launch {
-                ringAlpha.animateTo(0.85f, tween(420, easing = FastOutSlowInEasing))
-                ringAlpha.animateTo(0.22f, tween(800, easing = FastOutSlowInEasing))
+                raysAlpha.animateTo(0.45f, tween(650, easing = FastOutSlowInEasing))
+                delay(700L)
+                raysAlpha.animateTo(0.14f, tween(700, easing = FastOutSlowInEasing))
+            }
+            delay(60L)
+            launch {
+                logoAlpha.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
             }
             launch {
-                ringScale.animateTo(1.18f, tween(1150, easing = FastOutSlowInEasing))
+                ringAlpha.animateTo(0.92f, tween(360, easing = FastOutSlowInEasing))
+                ringAlpha.animateTo(0.24f, tween(750, easing = FastOutSlowInEasing))
             }
+            launch {
+                ringScale.animateTo(1.26f, tween(1100, easing = FastOutSlowInEasing))
+            }
+            logoScale.animateTo(1.12f, tween(420, easing = FastOutSlowInEasing))
             logoScale.animateTo(
                 1f,
-                spring(dampingRatio = Spring.DampingRatioLowBouncy, stiffness = Spring.StiffnessLow)
+                spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMediumLow)
             )
-            beamProgress.animateTo(1.35f, tween(680, easing = FastOutSlowInEasing))
+            beamProgress.animateTo(1.4f, tween(580, easing = FastOutSlowInEasing))
             launch {
-                wordmarkAlpha.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+                wordmarkAlpha.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
             }
             launch {
-                wordmarkOffsetY.animateTo(0f, tween(460, easing = FastOutSlowInEasing))
+                wordmarkOffsetY.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
             }
-            delay(180L)
+            delay(140L)
             launch {
-                dividerScale.animateTo(1f, tween(340, easing = FastOutSlowInEasing))
+                dividerScale.animateTo(1f, tween(320, easing = FastOutSlowInEasing))
             }
-            sloganAlpha.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
-            delay(380L)
+            sloganAlpha.animateTo(1f, tween(380, easing = FastOutSlowInEasing))
+            delay(360L)
             finishOnce()
         }
     }
@@ -148,7 +155,7 @@ fun CinematicSplashScreen(
             ) { finishOnce() }
             .testTag("cinematic_splash_root")
     ) {
-        // Atmospheric architectural studio grid + radial crimson bloom
+        // Atmospheric architectural studio grid + Netflix-style radial crimson light rays
         Canvas(modifier = Modifier.fillMaxSize()) {
             val gridStep = 64.dp.toPx()
             val gridColor = VnBorder.copy(alpha = 0.22f)
@@ -163,12 +170,39 @@ fun CinematicSplashScreen(
                 y += gridStep
             }
 
+            // Dramatic radial ribbon rays radiating behind the monogram
+            val center = Offset(size.width / 2f, size.height * 0.43f)
+            val rayCount = 12
+            val maxR = size.maxDimension * 0.9f
+            if (!reducedMotion && raysAlpha.value > 0.01f) {
+                for (i in 0 until rayCount) {
+                    val angle = (i * (360f / rayCount) + beamProgress.value * 24f) * (Math.PI / 180.0)
+                    val end = Offset(
+                        x = center.x + (kotlin.math.cos(angle) * maxR).toFloat(),
+                        y = center.y + (kotlin.math.sin(angle) * maxR).toFloat()
+                    )
+                    drawLine(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                (if (i % 2 == 0) VnRed else Color(0xFFF59E0B)).copy(alpha = raysAlpha.value * 0.55f),
+                                Color.Transparent
+                            ),
+                            start = center,
+                            end = end
+                        ),
+                        start = center,
+                        end = end,
+                        strokeWidth = if (i % 2 == 0) 24f else 10f
+                    )
+                }
+            }
+
             // Primary crimson bloom behind monogram
             drawCircle(
                 brush = Brush.radialGradient(
-                    colors = listOf(VnRed.copy(alpha = 0.22f), Color.Transparent),
-                    center = Offset(size.width / 2f, size.height * 0.43f),
-                    radius = size.minDimension * 0.62f
+                    colors = listOf(VnRed.copy(alpha = 0.30f), Color.Transparent),
+                    center = center,
+                    radius = size.minDimension * 0.68f
                 )
             )
             // Subtle bottom vignette

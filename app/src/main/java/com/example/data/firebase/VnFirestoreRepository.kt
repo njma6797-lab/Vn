@@ -15,6 +15,7 @@ import com.example.data.PublicProfile
 import com.example.data.SessionUser
 import com.example.data.TeamApplication
 import com.example.data.VerificationRequest
+import com.example.data.VnDirectoryData
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
@@ -229,6 +230,8 @@ class VnFirestoreRepository(
                 userRef.set(payload).await()
             }
 
+            val isOwnerUser = user.isEmailVerified &&
+                user.email.equals(VnDirectoryData.OWNER_EMAIL, ignoreCase = true)
             val profileRef = db.collection("publicProfiles").document(uid)
             val profileSnap = profileRef.get().await()
             if (!profileSnap.exists()) {
@@ -249,13 +252,23 @@ class VnFirestoreRepository(
                     "skills" to emptyList<String>(),
                     "country" to "United Kingdom",
                     "availability" to "available",
-                    "verificationLevel" to "none",
+                    "verificationLevel" to if (isOwnerUser) "vn_owner" else "none",
+                    "avatarDataUrl" to "",
+                    "bannerDataUrl" to "",
+                    "cvSummary" to "",
                     "portfolioCount" to 0L,
                     "followersCount" to 0L,
                     "createdAt" to FieldValue.serverTimestamp(),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 profileRef.set(profilePayload).await()
+            } else if (isOwnerUser && profileSnap.getString("verificationLevel") != "vn_owner") {
+                profileRef.update(
+                    mapOf(
+                        "verificationLevel" to "vn_owner",
+                        "updatedAt" to FieldValue.serverTimestamp()
+                    )
+                ).await()
             }
         }
     }
@@ -269,6 +282,9 @@ class VnFirestoreRepository(
                 "username" to profile.username.trim().lowercase(Locale.ROOT).take(40),
                 "headline" to profile.headline.trim().take(160),
                 "bio" to profile.bio.trim().take(600),
+                "cvSummary" to profile.cvSummary.trim().take(1500),
+                "avatarDataUrl" to profile.avatarDataUrl.take(120_000),
+                "bannerDataUrl" to profile.bannerDataUrl.take(250_000),
                 "category" to profile.category.trim().take(80),
                 "specialization" to profile.specialization.trim().take(100),
                 "skills" to profile.skills.take(20),
@@ -277,6 +293,35 @@ class VnFirestoreRepository(
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             db.document(path).update(payload).await()
+        }
+    }
+
+    override suspend fun updateProfileMedia(avatarDataUrl: String?, bannerDataUrl: String?): Result<Unit> {
+        val uid = requireUserId()
+        val path = "publicProfiles/$uid"
+        return safeWrite(OperationType.UPDATE, path) {
+            val payload = mutableMapOf<String, Any>(
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            if (avatarDataUrl != null) payload["avatarDataUrl"] = avatarDataUrl.take(120_000)
+            if (bannerDataUrl != null) payload["bannerDataUrl"] = bannerDataUrl.take(250_000)
+            db.document(path).update(payload).await()
+        }
+    }
+
+    override suspend fun updateMemberRole(targetUid: String, targetName: String, newLevel: String): Result<Unit> {
+        val actorUid = requireUserId()
+        val allowedLevels = setOf("none", "identity", "professional", "vn_team", "vn_admin", "vn_owner")
+        val level = if (newLevel in allowedLevels) newLevel else "none"
+        val path = "publicProfiles/$targetUid"
+        return safeWrite(OperationType.UPDATE, path) {
+            db.document(path).update(
+                mapOf(
+                    "verificationLevel" to level,
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            writeAuditLog(actorUid, "role_updated", "publicProfile", targetUid, "Set $targetName role to $level")
         }
     }
 

@@ -35,6 +35,8 @@ interface VnRepository {
 
     suspend fun ensureUserBootstrapped(user: SessionUser, language: String): Result<Unit>
     suspend fun updateProfile(profile: PublicProfile): Result<Unit>
+    suspend fun updateProfileMedia(avatarDataUrl: String? = null, bannerDataUrl: String? = null): Result<Unit>
+    suspend fun updateMemberRole(targetUid: String, targetName: String, newLevel: String): Result<Unit>
     suspend fun createPost(author: PublicProfile, postType: String, title: String, body: String, imageKey: String): Result<Unit>
     suspend fun toggleLikePost(postId: String, increment: Boolean): Result<Unit>
     suspend fun addComment(postId: String, author: PublicProfile, text: String): Result<Unit>

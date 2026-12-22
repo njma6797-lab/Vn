@@ -205,6 +205,26 @@ class VnViewModel(
         runAction("Profile updated") { repository.updateProfile(profile) }
     }
 
+    fun updateProfileMedia(
+        avatarDataUrl: String? = null,
+        bannerDataUrl: String? = null,
+        successMessage: String = "Media updated"
+    ) {
+        runAction(successMessage) {
+            repository.updateProfileMedia(avatarDataUrl, bannerDataUrl)
+        }
+    }
+
+    fun updateMemberRole(targetUid: String, targetName: String, newLevel: String) {
+        runAction("Updated $targetName role") {
+            repository.updateMemberRole(targetUid, targetName, newLevel)
+        }
+    }
+
+    fun showMessage(message: String) {
+        _statusMessage.value = message
+    }
+
     fun createPost(postType: String, title: String, body: String, imageKey: String) {
         runAction("Post published") {
             repository.createPost(currentProfile.value, postType, title, body, imageKey)

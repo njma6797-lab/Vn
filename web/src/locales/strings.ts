@@ -43,6 +43,29 @@ export interface StringPack {
   ownerAccessNotice: string;
   aboutTitle: string;
   aboutBody: string;
+  roleOwner: string;
+  roleAdmin: string;
+  roleWorker: string;
+  roleUser: string;
+  spotlightTitle: string;
+  spotlightSubtitle: string;
+  changePhoto: string;
+  changeBanner: string;
+  removeImage: string;
+  cvSummaryLabel: string;
+  cvSummaryPlaceholder: string;
+  shareCard: string;
+  shareCardTitle: string;
+  shareCardDownload: string;
+  shareCardCopyLink: string;
+  shareCardNative: string;
+  ownerShowcaseTitle: string;
+  ownerShowcaseSubtitle: string;
+  teamRosterTitle: string;
+  roleManagementTitle: string;
+  noOwnerYet: string;
+  adminControlsTitle: string;
+  viewProfile: string;
 }
 
 export const STRINGS: Record<LanguageCode, StringPack> = {
@@ -92,7 +115,30 @@ export const STRINGS: Record<LanguageCode, StringPack> = {
       'Owner actions require server-verified authorization for njma6797@gmail.com.',
     aboutTitle: 'About VN Digital',
     aboutBody:
-      'The Global Network for Creative Professionals — uniting 5 creative pillars, 34 specializations, portfolios, talent discovery, 5-step team recruitment, and 4 server-verified trust tiers connected to the same Cloud Firestore backend as the VN Digital Android app.',
+      'The Global Network for Creative Professionals — uniting 5 creative pillars, 34 specializations, portfolios, talent discovery, 5-step team recruitment, and server-verified trust tiers connected to the same Cloud Firestore backend as the VN Digital Android app.',
+    roleOwner: 'Owner',
+    roleAdmin: 'Moderator',
+    roleWorker: 'Worker',
+    roleUser: 'User',
+    spotlightTitle: 'Featured Profiles & CVs',
+    spotlightSubtitle: 'Owner, moderators, creative team, and verified members live from Firestore',
+    changePhoto: 'Photo',
+    changeBanner: 'Banner',
+    removeImage: 'Remove',
+    cvSummaryLabel: 'CV / Experience Summary',
+    cvSummaryPlaceholder: 'Highlight your years of experience, notable campaigns, clients, and awards...',
+    shareCard: 'Share Card',
+    shareCardTitle: 'Ad-Style Share Card',
+    shareCardDownload: 'Download PNG',
+    shareCardCopyLink: 'Copy Link',
+    shareCardNative: 'Share Image & Link',
+    ownerShowcaseTitle: 'Platform Leadership',
+    ownerShowcaseSubtitle: 'Official VN Digital owner, moderators, and team roster',
+    teamRosterTitle: 'Moderators & Team',
+    roleManagementTitle: 'Member Roles & Badges',
+    noOwnerYet: 'The official owner profile will appear here once signed in with the verified owner account.',
+    adminControlsTitle: 'Verified Owner Controls',
+    viewProfile: 'View Profile',
   },
   ar: {
     lang: 'ar',
@@ -140,6 +186,29 @@ export const STRINGS: Record<LanguageCode, StringPack> = {
       'صلاحيات المالك محمية بالتحقق الخادمي للحساب njma6797@gmail.com.',
     aboutTitle: 'حول منصة VN Digital',
     aboutBody:
-      'الشبكة العالمية للمحترفين المبدعين — تجمع 5 مجالات رئيسية و34 تخصصاً دقيقاً، معارض الأعمال، اكتشاف المواهب، التوظيف الرسمي (5 خطوات)، و4 مستويات توثيق محمية مرتبطة بنفس قاعدة Cloud Firestore الخاصة بتطبيق أندرويد.',
+      'الشبكة العالمية للمحترفين المبدعين — تجمع 5 مجالات رئيسية و34 تخصصاً دقيقاً، معارض الأعمال، اكتشاف المواهب، التوظيف الرسمي (5 خطوات)، وشارات توثيق متحركة محمية مرتبطة بنفس قاعدة Cloud Firestore الخاصة بتطبيق أندرويد.',
+    roleOwner: 'المالك',
+    roleAdmin: 'مشرف',
+    roleWorker: 'عامل',
+    roleUser: 'مستخدم',
+    spotlightTitle: 'أبرز البروفايلات والسير الذاتية',
+    spotlightSubtitle: 'المالك والمشرفون وفريق العمل والأعضاء مباشرة من Firestore',
+    changePhoto: 'صورة شخصية',
+    changeBanner: 'بانر الغلاف',
+    removeImage: 'إزالة',
+    cvSummaryLabel: 'السيرة الذاتية / ملخص الخبرة',
+    cvSummaryPlaceholder: 'اكتب نبذة عن سنوات خبرتك، أبرز الحملات، العملاء، والجوائز...',
+    shareCard: 'بطاقة مشاركة',
+    shareCardTitle: 'بطاقة مشاركة إعلانية بالصورة والرابط',
+    shareCardDownload: 'تحميل الصورة PNG',
+    shareCardCopyLink: 'نسخ الرابط',
+    shareCardNative: 'مشاركة الصورة والرابط',
+    ownerShowcaseTitle: 'لوحة المالك وقيادة المنصة',
+    ownerShowcaseSubtitle: 'الملف الرسمي للمالك، المشرفين، وفريق العمل',
+    teamRosterTitle: 'المشرفون والعاملون',
+    roleManagementTitle: 'إدارة رتب وشارات الأعضاء',
+    noOwnerYet: 'سيظهر بروفايل المالك الرسمي هنا بمجرد تسجيل الدخول بحساب المالك الموثق.',
+    adminControlsTitle: 'أدوات المالك المحمية',
+    viewProfile: 'عرض البروفايل',
   },
 };

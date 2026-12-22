@@ -2,7 +2,13 @@ import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Compass, MessageSquare, Search, X } from 'lucide-react';
 import { useApp } from '../app/AppContext';
-import { Avatar, EmptyState, SectionHeader, VerificationBadge } from '../components/UiPrimitives';
+import {
+  Avatar,
+  EmptyState,
+  SectionHeader,
+  VerificationBadge,
+  sortProfilesByRole,
+} from '../components/UiPrimitives';
 import {
   ALL_CATEGORY_NAMES,
   ALL_SPECIALIZATIONS,
@@ -33,13 +39,14 @@ export const DirectoryPage: React.FC = () => {
   }, [q, selectedCategory]);
 
   const filteredProfiles = useMemo(() => {
-    return profiles.filter((p) => {
+    const matched = profiles.filter((p) => {
       if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
       if (selectedRole && p.specialization !== selectedRole) return false;
       if (!q) return true;
-      const hay = `${p.fullName} ${p.username} ${p.headline} ${p.category} ${p.specialization} ${p.country} ${p.skills.join(' ')}`.toLowerCase();
+      const hay = `${p.fullName} ${p.username} ${p.headline} ${p.cvSummary ?? ''} ${p.category} ${p.specialization} ${p.country} ${p.skills.join(' ')}`.toLowerCase();
       return hay.includes(q);
     });
+    return sortProfilesByRole(matched);
   }, [profiles, q, selectedCategory, selectedRole]);
 
   const handleMessage = async (peer: PublicProfile) => {
@@ -174,11 +181,30 @@ export const DirectoryPage: React.FC = () => {
         />
       ) : (
         <div className="grid-2">
-          {filteredProfiles.map((p) => (
-            <article key={p.id} className="card stack">
-              <div className="row-between">
-                <div className="row">
-                  <Avatar name={p.fullName} accent={p.verificationLevel !== 'none'} size={44} />
+          {filteredProfiles.map((p) => {
+            const excerpt = p.cvSummary || p.headline || p.bio;
+            return (
+              <article key={p.id} className="card" style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+                <div
+                  className="spotlight-banner"
+                  style={
+                    p.bannerDataUrl
+                      ? { backgroundImage: `url("${p.bannerDataUrl}")` }
+                      : undefined
+                  }
+                />
+                <div className="stack" style={{ padding: '0 16px 16px', marginTop: -26, flex: 1 }}>
+                  <div className="row-between" style={{ alignItems: 'flex-end' }}>
+                    <Avatar
+                      name={p.fullName}
+                      src={p.avatarDataUrl}
+                      level={p.verificationLevel}
+                      accent={p.verificationLevel !== 'none'}
+                      size={52}
+                    />
+                    <span className="tag">{p.availability.replace(/_/g, ' ')}</span>
+                  </div>
+
                   <div>
                     <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
                       <strong>{p.fullName}</strong>
@@ -186,44 +212,57 @@ export const DirectoryPage: React.FC = () => {
                     </div>
                     <div className="small muted">@{p.username} · {p.country}</div>
                   </div>
+
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 14 }}>{p.specialization}</div>
+                    {excerpt && (
+                      <p
+                        className="small muted"
+                        style={{
+                          margin: '4px 0 0',
+                          lineHeight: 1.45,
+                          display: '-webkit-box',
+                          WebkitLineClamp: 2,
+                          WebkitBoxOrient: 'vertical',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {excerpt}
+                      </p>
+                    )}
+                  </div>
+
+                  {p.skills.length > 0 && (
+                    <div className="row wrap">
+                      {p.skills.slice(0, 6).map((s) => (
+                        <span key={s} className="tag">
+                          {s}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="row" style={{ marginTop: 'auto' }}>
+                    <button
+                      type="button"
+                      className="btn-outline"
+                      onClick={() => {
+                        setSelectedPeer(p);
+                        navigate('/profile');
+                      }}
+                    >
+                      {strings.viewProfile}
+                    </button>
+                    {user && p.userId !== user.uid && (
+                      <button type="button" className="btn-primary" onClick={() => void handleMessage(p)}>
+                        <MessageSquare size={15} /> Message
+                      </button>
+                    )}
+                  </div>
                 </div>
-                <span className="tag">{p.availability.replace(/_/g, ' ')}</span>
-              </div>
-
-              <div>
-                <div style={{ fontWeight: 600, fontSize: 14 }}>{p.specialization}</div>
-                {p.headline && <p className="small muted" style={{ margin: '4px 0 0' }}>{p.headline}</p>}
-              </div>
-
-              {p.skills.length > 0 && (
-                <div className="row wrap">
-                  {p.skills.slice(0, 6).map((s) => (
-                    <span key={s} className="tag">
-                      {s}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              <div className="row" style={{ marginTop: 'auto' }}>
-                <button
-                  type="button"
-                  className="btn-outline"
-                  onClick={() => {
-                    setSelectedPeer(p);
-                    navigate('/profile');
-                  }}
-                >
-                  View Profile
-                </button>
-                {user && p.userId !== user.uid && (
-                  <button type="button" className="btn-primary" onClick={() => void handleMessage(p)}>
-                    <MessageSquare size={15} /> Message
-                  </button>
-                )}
-              </div>
-            </article>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
     </div>

@@ -1,6 +1,12 @@
 import type { Timestamp } from 'firebase/firestore';
 
-export type VerificationLevel = 'none' | 'identity' | 'professional' | 'vn_team' | 'vn_owner';
+export type VerificationLevel =
+  | 'none'
+  | 'identity'
+  | 'professional'
+  | 'vn_team'
+  | 'vn_admin'
+  | 'vn_owner';
 export type Availability = 'available' | 'open_to_offers' | 'booked';
 export type LanguageCode = 'en' | 'ar';
 export type PostType =
@@ -24,6 +30,9 @@ export interface PublicProfile {
   country: string;
   availability: Availability;
   verificationLevel: VerificationLevel;
+  avatarDataUrl?: string;
+  bannerDataUrl?: string;
+  cvSummary?: string;
   portfolioCount: number;
   followersCount: number;
   createdAt?: Timestamp | null;
