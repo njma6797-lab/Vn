@@ -95,26 +95,51 @@ jobs:
             "$CMDLINE_BIN" --sdk_root="$SDK_ROOT" "build-tools;36.0.0" || true
           fi
 
-      - name: Ensure .env and debug.keystore exist
+      - name: Restore Firebase config, signing keystore, and .env
+        id: firebase_secrets
+        shell: bash
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
         run: |
           if [ ! -f .env ] && [ -f .env.example ]; then
             cp .env.example .env
           fi
-          if [ ! -f debug.keystore ]; then
-            if [ -f debug.keystore.base64 ]; then
-              base64 -d debug.keystore.base64 > debug.keystore
-            else
-              keytool -genkeypair -v \
-                -keystore debug.keystore \
-                -storepass android \
-                -alias androiddebugkey \
-                -keypass android \
-                -keyalg RSA \
-                -keysize 2048 \
-                -validity 10000 \
-                -dname "CN=Android Debug,O=Android,C=US"
-            fi
+
+          HAS_GS=false
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+            HAS_GS=true
+          elif [ -f app/google-services.json ]; then
+            HAS_GS=true
+          else
+            echo "::warning::Missing secret GOOGLE_SERVICES_JSON — building without Firebase config and skipping GitHub Release publish."
           fi
+
+          HAS_KS=false
+          if [ -n "$DEBUG_KEYSTORE_BASE64" ]; then
+            printf '%s' "$DEBUG_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > debug.keystore
+            HAS_KS=true
+          elif [ -f debug.keystore ]; then
+            HAS_KS=true
+          elif [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 -d > debug.keystore
+            HAS_KS=true
+          else
+            echo "::warning::Missing secret DEBUG_KEYSTORE_BASE64 — generating temporary debug keystore and skipping GitHub Release publish."
+            keytool -genkeypair -v \
+              -keystore debug.keystore \
+              -storepass android \
+              -alias androiddebugkey \
+              -keypass android \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -dname "CN=Android Debug,O=Android,C=US"
+          fi
+
+          echo "has_google_services=$HAS_GS" >> "$GITHUB_OUTPUT"
+          echo "has_debug_keystore=$HAS_KS" >> "$GITHUB_OUTPUT"
 
       - name: Build Debug APK with Gradle directly
         shell: bash
@@ -130,8 +155,15 @@ jobs:
             echo '```text' >> "$GITHUB_STEP_SUMMARY"
             tail -n 100 /tmp/gradle-build.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
-            grep -E "FAILURE:|What went wrong:|> .*|error:|e: file:" /tmp/gradle-build.log | tail -n 30 | while IFS= read -r line; do
-              echo "::error::$line"
+            awk '
+              /What went wrong:/ { print; in_block=1; count=0; next }
+              in_block {
+                if ($0 ~ /^\* Try:/ || $0 ~ /^$/ || count >= 12) { in_block=0 }
+                else { print; count++; next }
+              }
+              /^e: / || /error:/ || /FAILED/ { print }
+            ' /tmp/gradle-build.log | tail -n 40 | while IFS= read -r line; do
+              [ -n "$line" ] && echo "::error::$line"
             done || true
             exit 1
           fi
@@ -143,13 +175,23 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
 
+      - name: Skip Release warning when secrets are missing
+        if: github.event_name != 'pull_request' && (steps.firebase_secrets.outputs.has_google_services != 'true' || steps.firebase_secrets.outputs.has_debug_keystore != 'true')
+        shell: bash
+        run: |
+          echo "::warning::Skipping GitHub Release publish because GOOGLE_SERVICES_JSON (present: ${{ steps.firebase_secrets.outputs.has_google_services }}) and/or DEBUG_KEYSTORE_BASE64 (present: ${{ steps.firebase_secrets.outputs.has_debug_keystore }}) is missing."
+
       - name: Publish APK to GitHub Releases
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && steps.firebase_secrets.outputs.has_google_services == 'true' && steps.firebase_secrets.outputs.has_debug_keystore == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="vn-digital-build-${{ github.run_number }}"
           APK_PATH="app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "::error::Expected APK not found at $APK_PATH"
+            exit 1
+          fi
           gh release create "$TAG" "$APK_PATH" \
             --title "VN Digital APK Build #${{ github.run_number }}" \
             --notes "Direct installable Debug APK built with Gradle 9.3.1 & JDK 21 (commit ${{ github.sha }})." \
