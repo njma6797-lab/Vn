@@ -476,8 +476,8 @@ private fun CreatePostDialog(
         },
         confirmButton = {
             Button(
-                onClick = { if (title.trim().length >= 2 && body.isNotBlank()) onPublish(postType, title, body, imageKey) },
-                enabled = title.trim().length >= 2 && body.isNotBlank(),
+                onClick = { if (title.trim().length >= 2 && body.trim().isNotEmpty()) onPublish(postType, title.trim(), body.trim(), imageKey) },
+                enabled = title.trim().length >= 2 && body.trim().isNotEmpty(),
                 colors = ButtonDefaults.buttonColors(containerColor = VnRed)
             ) {
                 Text(strings.publish, color = VnWhite)

@@ -349,7 +349,7 @@ private fun EditProfileDialog(
                             bio = bio,
                             category = category,
                             specialization = specialization,
-                            skills = skills.ifEmpty { listOf("Creative Strategy") },
+                            skills = skills,
                             country = country,
                             availability = availability
                         )

@@ -99,7 +99,7 @@ export interface JobApplication {
   posterId: string;
   coverMessage: string;
   portfolioUrl?: string;
-  status: 'submitted' | 'reviewed' | 'shortlisted' | 'withdrawn';
+  status: 'submitted' | 'shortlisted' | 'rejected' | 'withdrawn';
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;
 }
@@ -113,7 +113,7 @@ export interface TeamApplication {
   skills: string[];
   portfolioUrl: string;
   message: string;
-  status: 'submitted' | 'reviewing' | 'interview' | 'approved' | 'rejected';
+  status: 'submitted' | 'under_review' | 'interview_requested' | 'approved' | 'rejected' | 'withdrawn';
   reviewNote?: string;
   createdAt?: Timestamp | null;
   updatedAt?: Timestamp | null;

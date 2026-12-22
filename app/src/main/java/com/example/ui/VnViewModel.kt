@@ -135,7 +135,7 @@ class VnViewModel(
             skills = emptyList(),
             country = "United Kingdom",
             availability = "available",
-            verificationLevel = if (isVerifiedOwner) "vn_owner" else "none"
+            verificationLevel = "none"
         )
     }.stateIn(
         viewModelScope,

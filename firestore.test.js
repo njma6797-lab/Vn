@@ -248,4 +248,239 @@ test("Conversations isolate access to memberUids", async () => {
     bobDb.collection("conversations").where("memberUids", "array-contains", BOB_UID).get()
   );
   await assertFails(outsider.collection("conversations").doc("conv_1").get());
+
+  // Members can send messages in their own conversation
+  await assertSucceeds(
+    aliceDb.collection("conversations").doc("conv_1").collection("messages").doc("msg_1").set({
+      memberUids: [ALICE_UID, BOB_UID],
+      senderId: ALICE_UID,
+      senderName: "Alice",
+      text: "Welcome to VN Digital!",
+      createdAt: now,
+    })
+  );
+
+  // Outsider cannot inject messages into Alice & Bob's conversation even by listing themselves in memberUids
+  await assertFails(
+    outsider.collection("conversations").doc("conv_1").collection("messages").doc("evil_msg").set({
+      memberUids: ["eve_uid", ALICE_UID],
+      senderId: "eve_uid",
+      senderName: "Eve",
+      text: "Injected message",
+      createdAt: now,
+    })
+  );
+
+  // Outsider cannot read messages from Alice & Bob's conversation
+  await assertFails(
+    outsider.collection("conversations").doc("conv_1").collection("messages").doc("msg_1").get()
+  );
+
+  // Self-conversation must be denied
+  await assertFails(
+    aliceDb.collection("conversations").doc("self_conv").set({
+      memberUids: [ALICE_UID, ALICE_UID],
+      peerTitle: "Self",
+      lastMessage: "Hi",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
 });
+
+test("User account create rejects spoofed email and profile update allows safe edits", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID, {
+    email: "alice@example.com",
+    email_verified: true,
+  }).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  // Cannot register someone else's email (e.g., owner email)
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      email: "njma6797@gmail.com",
+      accountType: "professional",
+      country: "UAE",
+      preferredLanguage: "en",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Matching email succeeds
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      email: "alice@example.com",
+      accountType: "professional",
+      country: "UAE",
+      preferredLanguage: "en",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  await assertSucceeds(
+    aliceDb.collection("publicProfiles").doc(ALICE_UID).set({
+      userId: ALICE_UID,
+      fullName: "Alice Creator",
+      username: "alice_vn",
+      headline: "",
+      bio: "",
+      category: "Creative Advertising",
+      specialization: "Creative Director",
+      skills: [],
+      country: "UAE",
+      availability: "available",
+      verificationLevel: "none",
+      portfolioCount: 0,
+      followersCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Safe profile edit without touching verificationLevel succeeds
+  await assertSucceeds(
+    aliceDb.collection("publicProfiles").doc(ALICE_UID).update({
+      headline: "Senior Art Director",
+      bio: "Leading campaigns across London and Dubai.",
+      skills: ["Art Direction", "Film"],
+      updatedAt: now,
+    })
+  );
+});
+
+test("Posts prevent verification spoofing, counter inflation, and orphaned comments", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  // Spoofed authorVerification denied
+  await assertFails(
+    aliceDb.collection("posts").doc("post_spoof").set({
+      authorId: ALICE_UID,
+      authorName: "Alice",
+      authorUsername: "alice_vn",
+      authorHeadline: "Director",
+      authorVerification: "vn_owner",
+      category: "Creative Advertising",
+      postType: "update",
+      title: "Fake Owner Post",
+      body: "Spoofing badge.",
+      likesCount: 0,
+      commentsCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid post creation succeeds
+  await assertSucceeds(
+    aliceDb.collection("posts").doc("post_1").set({
+      authorId: ALICE_UID,
+      authorName: "Alice",
+      authorUsername: "alice_vn",
+      authorHeadline: "Director",
+      authorVerification: "none",
+      category: "Creative Advertising",
+      postType: "update",
+      title: "Campaign Launch",
+      body: "Shipping our new visual identity system.",
+      likesCount: 0,
+      commentsCount: 0,
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // +1 like succeeds
+  await assertSucceeds(
+    bobDb.collection("posts").doc("post_1").update({
+      likesCount: 1,
+      updatedAt: now,
+    })
+  );
+
+  // Inflating likesCount by +100 denied
+  await assertFails(
+    bobDb.collection("posts").doc("post_1").update({
+      likesCount: 101,
+      updatedAt: now,
+    })
+  );
+
+  // Comment on existing post succeeds
+  await assertSucceeds(
+    bobDb.collection("posts").doc("post_1").collection("comments").doc("c_1").set({
+      authorId: BOB_UID,
+      authorName: "Bob",
+      text: "Clean typography!",
+      createdAt: now,
+    })
+  );
+
+  // Comment on non-existent post denied
+  await assertFails(
+    bobDb.collection("posts").doc("missing_post").collection("comments").doc("c_bad").set({
+      authorId: BOB_UID,
+      authorName: "Bob",
+      text: "Orphan comment",
+      createdAt: now,
+    })
+  );
+});
+
+test("Job applications enforce real job existence and matching posterId", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const now = new Date(Date.now() - 1000);
+
+  await assertSucceeds(
+    aliceDb.collection("jobs").doc("job_1").set({
+      posterId: ALICE_UID,
+      companyName: "VN Studio",
+      title: "Motion Designer",
+      specialization: "Motion Designer",
+      description: "Design 3D motion spots for global brand launches.",
+      requiredSkills: ["After Effects", "Blender"],
+      country: "UAE",
+      workMode: "remote",
+      status: "open",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Spoofed posterId rejected
+  await assertFails(
+    bobDb.collection("jobApplications").doc("ja_spoof").set({
+      jobId: "job_1",
+      jobTitle: "Motion Designer",
+      applicantId: BOB_UID,
+      applicantName: "Bob",
+      posterId: "wrong_poster_uid",
+      coverMessage: "I would love to join the motion team.",
+      status: "submitted",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+
+  // Valid application matching posterId succeeds
+  await assertSucceeds(
+    bobDb.collection("jobApplications").doc("ja_ok").set({
+      jobId: "job_1",
+      jobTitle: "Motion Designer",
+      applicantId: BOB_UID,
+      applicantName: "Bob",
+      posterId: ALICE_UID,
+      coverMessage: "I would love to join the motion team.",
+      status: "submitted",
+      createdAt: now,
+      updatedAt: now,
+    })
+  );
+});
+

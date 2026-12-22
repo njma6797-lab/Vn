@@ -51,7 +51,7 @@ export const ProfilePage: React.FC = () => {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!handle || !user) return;
+    if (!handle || !user || fullName.trim().length < 2 || username.trim().length < 2) return;
     try {
       await updateProfileDoc(handle.db, user.uid, {
         ...profile,
@@ -175,11 +175,11 @@ export const ProfilePage: React.FC = () => {
             <div className="grid-2">
               <div className="field">
                 <label>Full Name</label>
-                <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} required />
+                <input className="input" value={fullName} onChange={(e) => setFullName(e.target.value)} required minLength={2} maxLength={100} />
               </div>
               <div className="field">
                 <label>Username</label>
-                <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} required />
+                <input className="input" value={username} onChange={(e) => setUsername(e.target.value)} required minLength={2} maxLength={40} />
               </div>
             </div>
             <div className="field">

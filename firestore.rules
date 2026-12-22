@@ -231,6 +231,7 @@ service cloud.firestore {
                        request.auth.uid == userId &&
                        incoming().userId == request.auth.uid &&
                        incoming().accountType in ['professional', 'business'] &&
+                       (!('email' in request.auth.token) || request.auth.token.email == null || incoming().email == request.auth.token.email) &&
                        incoming().keys().hasAll(['userId', 'email', 'accountType', 'country', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['userId', 'email', 'accountType', 'country', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
                        isValidUserAccount(incoming());
@@ -282,6 +283,12 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
                        isValidId(postId) &&
                        incoming().authorId == request.auth.uid &&
+                       (
+                         incoming().authorVerification == 'none' ||
+                         (exists(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)) &&
+                          incoming().authorVerification == get(/databases/$(database)/documents/publicProfiles/$(request.auth.uid)).data.verificationLevel) ||
+                         (isAdmin() && incoming().authorVerification in ['none', 'vn_owner'])
+                       ) &&
                        incoming().likesCount == 0 &&
                        incoming().commentsCount == 0 &&
                        incoming().keys().hasAll(['authorId', 'authorName', 'authorUsername', 'authorHeadline', 'authorVerification', 'category', 'postType', 'title', 'body', 'likesCount', 'commentsCount', 'createdAt', 'updatedAt']) &&
@@ -295,7 +302,14 @@ service cloud.firestore {
          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'category', 'imageKey', 'updatedAt'])) ||
         (incoming().authorId == existing().authorId &&
          incoming().createdAt == existing().createdAt &&
-         incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'updatedAt'])) ||
+         incoming().diff(existing()).affectedKeys().hasOnly(['likesCount', 'commentsCount', 'updatedAt']) &&
+         (incoming().likesCount != existing().likesCount || incoming().commentsCount != existing().commentsCount) &&
+         (incoming().likesCount == existing().likesCount ||
+          incoming().likesCount - existing().likesCount == 1 ||
+          existing().likesCount - incoming().likesCount == 1) &&
+         (incoming().commentsCount == existing().commentsCount ||
+          incoming().commentsCount - existing().commentsCount == 1 ||
+          existing().commentsCount - incoming().commentsCount == 1)) ||
         isAdmin()
       );
 
@@ -305,6 +319,7 @@ service cloud.firestore {
         allow get, list: if isSignedIn();
         allow create: if isSignedIn() &&
                          isValidId(commentId) &&
+                         exists(/databases/$(database)/documents/posts/$(postId)) &&
                          incoming().authorId == request.auth.uid &&
                          incoming().keys().hasAll(['authorId', 'authorName', 'text', 'createdAt']) &&
                          incoming().keys().hasOnly(['authorId', 'authorName', 'text', 'createdAt']) &&
@@ -381,6 +396,9 @@ service cloud.firestore {
                        isValidId(applicationId) &&
                        incoming().applicantId == request.auth.uid &&
                        incoming().status == 'submitted' &&
+                       isValidId(incoming().jobId) &&
+                       exists(/databases/$(database)/documents/jobs/$(incoming().jobId)) &&
+                       incoming().posterId == get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.posterId &&
                        incoming().keys().hasAll(['jobId', 'jobTitle', 'applicantId', 'applicantName', 'posterId', 'coverMessage', 'status', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['jobId', 'jobTitle', 'applicantId', 'applicantName', 'posterId', 'coverMessage', 'portfolioUrl', 'status', 'createdAt', 'updatedAt']) &&
                        isValidJobApplication(incoming());
@@ -461,6 +479,7 @@ service cloud.firestore {
       allow create: if isSignedIn() &&
                        isValidId(conversationId) &&
                        request.auth.uid in incoming().memberUids &&
+                       incoming().memberUids[0] != incoming().memberUids[1] &&
                        incoming().keys().hasAll(['memberUids', 'peerTitle', 'lastMessage', 'createdAt', 'updatedAt']) &&
                        incoming().keys().hasOnly(['memberUids', 'peerTitle', 'lastMessage', 'createdAt', 'updatedAt']) &&
                        isValidConversation(incoming());
@@ -480,6 +499,9 @@ service cloud.firestore {
 
         allow create: if isSignedIn() &&
                          isValidId(messageId) &&
+                         exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberUids &&
+                         incoming().memberUids == get(/databases/$(database)/documents/conversations/$(conversationId)).data.memberUids &&
                          incoming().senderId == request.auth.uid &&
                          request.auth.uid in incoming().memberUids &&
                          incoming().keys().hasAll(['memberUids', 'senderId', 'senderName', 'text', 'createdAt']) &&

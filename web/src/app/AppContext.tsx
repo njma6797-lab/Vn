@@ -226,11 +226,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       skills: [],
       country: 'United Kingdom',
       availability: 'available',
-      verificationLevel: isVerifiedOwner ? 'vn_owner' : 'none',
+      verificationLevel: 'none',
       portfolioCount: 0,
       followersCount: 0,
     };
-  }, [profiles, user, isVerifiedOwner]);
+  }, [profiles, user]);
 
   const handleSignOut = useCallback(async () => {
     if (!fb.handle) return;

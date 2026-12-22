@@ -47,7 +47,7 @@ export const FeedPage: React.FC = () => {
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!handle || !currentProfile || !title.trim() || !body.trim()) return;
+    if (!handle || !currentProfile || title.trim().length < 2 || !body.trim()) return;
     setSubmitting(true);
     try {
       await createPostDoc(handle.db, currentProfile, postType, title, body, imageKey);
@@ -224,6 +224,7 @@ export const FeedPage: React.FC = () => {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 required
+                minLength={2}
                 maxLength={160}
               />
             </div>
