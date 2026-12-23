@@ -48,8 +48,10 @@ import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -64,6 +66,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.data.LocalVnStrings
+import com.example.data.UiState
 import com.example.ui.components.VerificationBadge
 import com.example.ui.components.VnAvatar
 import com.example.ui.components.VnLogoMark
@@ -100,6 +103,8 @@ fun VnAppShell(
 
     val navBackStack by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStack?.destination?.route ?: VnRoutes.FEED
+    var directoryQuery by remember { mutableStateOf("") }
+    var portfolioQuery by remember { mutableStateOf("") }
 
     val profile by viewModel.currentProfile.collectAsStateWithLifecycle()
     val peerProfile by viewModel.selectedProfilePeer.collectAsStateWithLifecycle()
@@ -282,10 +287,24 @@ fun VnAppShell(
                         unreadCount = unreadCount,
                         avatarDataUrl = profile.avatarDataUrl,
                         verificationLevel = profile.verificationLevel,
+                        profiles = (profilesState as? UiState.Success)?.data.orEmpty(),
+                        projects = (projectsState as? UiState.Success)?.data.orEmpty(),
                         onMenuClick = { scope.launch { drawerState.open() } },
                         onSearchClick = { navigateTo(VnRoutes.DISCOVERY) },
                         onNotificationsClick = { navigateTo(VnRoutes.NOTIFICATIONS) },
-                        onProfileClick = { navigateTo(VnRoutes.PROFILE) }
+                        onProfileClick = { navigateTo(VnRoutes.PROFILE) },
+                        onOpenProfilePeer = { peer ->
+                            viewModel.selectProfilePeer(peer)
+                            navController.navigate(VnRoutes.PROFILE)
+                        },
+                        onOpenDirectoryQuery = { q ->
+                            directoryQuery = q
+                            navigateTo(VnRoutes.DISCOVERY)
+                        },
+                        onOpenPortfolioQuery = { q ->
+                            portfolioQuery = q
+                            navigateTo(VnRoutes.PORTFOLIO)
+                        }
                     )
                 }
             }
@@ -321,6 +340,7 @@ fun VnAppShell(
                 composable(VnRoutes.DISCOVERY) {
                     DiscoveryScreen(
                         profilesState = profilesState,
+                        initialQuery = directoryQuery,
                         onProfileSelected = { peer ->
                             viewModel.selectProfilePeer(peer)
                             navController.navigate(VnRoutes.PROFILE)
@@ -334,6 +354,7 @@ fun VnAppShell(
                     PortfolioScreen(
                         currentUserId = viewModel.user.uid,
                         projectsState = projectsState,
+                        initialQuery = portfolioQuery,
                         onCreateProject = viewModel::createProject,
                         onDeleteProject = viewModel::deleteProject
                     )

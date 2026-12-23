@@ -10,7 +10,6 @@ import {
   Menu,
   MessageSquare,
   Newspaper,
-  Search,
   Settings,
   ShieldCheck,
   UserCircle2,
@@ -19,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { BrandMark } from '../components/BrandMark';
+import { GlobalSearchBar } from '../components/GlobalSearchBar';
 import { Avatar, VerificationBadge } from '../components/UiPrimitives';
 
 export const AppLayout: React.FC = () => {
@@ -43,81 +43,78 @@ export const AppLayout: React.FC = () => {
   const primaryDesktop = navItems.slice(0, 5);
 
   return (
-    <div>
+    <div className="app-shell">
       <header className="app-topbar">
-        <div className="topbar-group">
-          <button
-            type="button"
-            className="icon-btn menu-btn"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open menu"
-          >
-            <Menu size={20} />
-          </button>
-          <button type="button" className="brand-btn" onClick={() => navigate('/feed')}>
-            <BrandMark size={30} />
-            <span className="brand-word" dir="ltr">
-              VN <strong>DIGITAL</strong>
-            </span>
-          </button>
+        <div className="topbar-row">
+          <div className="topbar-group topbar-brand">
+            <button
+              type="button"
+              className="icon-btn menu-btn"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open menu"
+            >
+              <Menu size={20} />
+            </button>
+            <button type="button" className="brand-btn" onClick={() => navigate('/feed')}>
+              <BrandMark size={28} />
+              <span className="brand-word" dir="ltr">
+                VN <strong>DIGITAL</strong>
+              </span>
+            </button>
+          </div>
+
+          <div className="topbar-search-desktop">
+            <GlobalSearchBar />
+          </div>
+
+          <nav className="desktop-nav" aria-label="Primary navigation">
+            {primaryDesktop.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => (isActive ? 'active' : undefined)}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+
+          <div className="topbar-group topbar-actions">
+            <button
+              type="button"
+              className="chip lang-chip"
+              onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
+            >
+              {language === 'en' ? 'عربي' : 'EN'}
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => navigate('/notifications')}
+              aria-label="Notifications"
+            >
+              <Bell size={19} />
+              {unreadCount > 0 && <span className="badge-count">{Math.min(9, unreadCount)}</span>}
+            </button>
+            <button
+              type="button"
+              className="icon-btn"
+              onClick={() => navigate('/profile')}
+              aria-label="Profile"
+            >
+              <Avatar
+                name={currentProfile?.fullName ?? 'VN'}
+                src={currentProfile?.avatarDataUrl}
+                level={currentProfile?.verificationLevel}
+                accent
+                size={32}
+              />
+            </button>
+          </div>
         </div>
 
-        <nav className="desktop-nav" aria-label="Primary navigation">
-          {primaryDesktop.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) => (isActive ? 'active' : undefined)}
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
-
-        <div className="topbar-group">
-          <span className="sync-pill" title="Cloud Firestore live">
-            <span className="sync-dot" />
-            <span className="hide-xs">Firestore Live</span>
-          </span>
-          <button
-            type="button"
-            className="chip"
-            style={{ minHeight: 36, padding: '0 11px' }}
-            onClick={() => setLanguage(language === 'en' ? 'ar' : 'en')}
-          >
-            {language === 'en' ? 'العربية' : 'English'}
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => navigate('/directory')}
-            aria-label="Search talent"
-          >
-            <Search size={19} />
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => navigate('/notifications')}
-            aria-label="Notifications"
-          >
-            <Bell size={19} />
-            {unreadCount > 0 && <span className="badge-count">{Math.min(9, unreadCount)}</span>}
-          </button>
-          <button
-            type="button"
-            className="icon-btn"
-            onClick={() => navigate('/profile')}
-            aria-label="Profile"
-          >
-            <Avatar
-              name={currentProfile?.fullName ?? 'VN'}
-              src={currentProfile?.avatarDataUrl}
-              level={currentProfile?.verificationLevel}
-              accent
-              size={32}
-            />
-          </button>
+        <div className="topbar-search-mobile">
+          <GlobalSearchBar />
         </div>
       </header>
 

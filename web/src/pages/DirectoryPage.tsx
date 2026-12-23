@@ -1,5 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Compass, MessageSquare, Search, X } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import {
@@ -17,37 +17,56 @@ import {
 } from '../config/directory';
 import { startOrGetConversationDoc } from '../services/firestoreService';
 import type { PublicProfile } from '../types/models';
+import { DISCIPLINE_FILTERS, fuzzyMatches, matchesDiscipline } from '../utils/searchUtils';
 
 export const DirectoryPage: React.FC = () => {
-  const { handle, strings, profiles, user, setSelectedPeer, setActiveConversation, showToast } = useApp();
+  const { handle, strings, language, profiles, user, setSelectedPeer, setActiveConversation, showToast } =
+    useApp();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isArabic = language === 'ar';
 
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(searchParams.get('q') ?? '');
+  const [selectedDiscipline, setSelectedDiscipline] = useState<string>('All');
   const [selectedCategory, setSelectedCategory] = useState<string>('All');
   const [selectedRole, setSelectedRole] = useState<string>('');
 
-  const q = query.trim().toLowerCase();
+  useEffect(() => {
+    const incoming = searchParams.get('q');
+    if (incoming !== null) setQuery(incoming);
+  }, [searchParams]);
 
   const filteredRoles = useMemo(() => {
     return ALL_SPECIALIZATIONS.filter((role) => {
       if (selectedCategory !== 'All' && !CREATIVE_CATEGORIES[selectedCategory]?.includes(role)) {
         return false;
       }
-      if (!q) return true;
-      return role.toLowerCase().includes(q);
+      if (!matchesDiscipline(selectedDiscipline, role)) return false;
+      return fuzzyMatches(query, role);
     });
-  }, [q, selectedCategory]);
+  }, [query, selectedCategory, selectedDiscipline]);
 
   const filteredProfiles = useMemo(() => {
     const matched = profiles.filter((p) => {
       if (selectedCategory !== 'All' && p.category !== selectedCategory) return false;
       if (selectedRole && p.specialization !== selectedRole) return false;
-      if (!q) return true;
-      const hay = `${p.fullName} ${p.username} ${p.headline} ${p.cvSummary ?? ''} ${p.category} ${p.specialization} ${p.country} ${p.skills.join(' ')}`.toLowerCase();
-      return hay.includes(q);
+      if (!matchesDiscipline(selectedDiscipline, p.category, p.specialization, p.headline, p.cvSummary, p.skills.join(' '))) {
+        return false;
+      }
+      return fuzzyMatches(
+        query,
+        p.fullName,
+        p.username,
+        p.headline,
+        p.cvSummary,
+        p.category,
+        p.specialization,
+        p.country,
+        p.skills.join(' '),
+      );
     });
     return sortProfilesByRole(matched);
-  }, [profiles, q, selectedCategory, selectedRole]);
+  }, [profiles, query, selectedCategory, selectedDiscipline, selectedRole]);
 
   const handleMessage = async (peer: PublicProfile) => {
     if (!handle || !user) return;
@@ -89,6 +108,28 @@ export const DirectoryPage: React.FC = () => {
           )}
         </div>
 
+        {/* Skill & Discipline Filtering Bar */}
+        <div>
+          <div className="small muted" style={{ marginBottom: 8 }}>
+            {isArabic ? 'تصفية حسب المهارة والتخصص:' : 'Filter by skill & discipline:'}
+          </div>
+          <div className="row wrap">
+            {DISCIPLINE_FILTERS.map((disc) => (
+              <button
+                key={disc}
+                type="button"
+                className={`chip${selectedDiscipline === disc ? ' active' : ''}`}
+                onClick={() => {
+                  setSelectedDiscipline(disc);
+                  setSelectedRole('');
+                }}
+              >
+                {disc === 'All' ? strings.all : disc}
+              </button>
+            ))}
+          </div>
+        </div>
+
         <div className="row wrap">
           <button
             type="button"
@@ -117,7 +158,7 @@ export const DirectoryPage: React.FC = () => {
 
         <div>
           <div className="small muted" style={{ marginBottom: 8 }}>
-            Quick roles:
+            {isArabic ? 'أدوار سريعة:' : 'Quick roles:'}
           </div>
           <div className="row wrap">
             {QUICK_ROLE_FILTERS.map((role) => (
@@ -131,18 +172,19 @@ export const DirectoryPage: React.FC = () => {
                 {role}
               </button>
             ))}
-            {(query || selectedRole || selectedCategory !== 'All') && (
+            {(query || selectedRole || selectedCategory !== 'All' || selectedDiscipline !== 'All') && (
               <button
                 type="button"
                 className="btn-outline"
                 style={{ minHeight: 34 }}
                 onClick={() => {
                   setQuery('');
+                  setSelectedDiscipline('All');
                   setSelectedCategory('All');
                   setSelectedRole('');
                 }}
               >
-                Reset filters
+                {isArabic ? 'إعادة ضبط' : 'Reset filters'}
               </button>
             )}
           </div>
@@ -151,7 +193,7 @@ export const DirectoryPage: React.FC = () => {
 
       <div className="card">
         <h2 style={{ margin: '0 0 12px', fontSize: 16, fontFamily: 'var(--vn-font-display)' }}>
-          Creative Specializations ({filteredRoles.length})
+          {isArabic ? `التخصصات الإبداعية (${filteredRoles.length})` : `Creative Specializations (${filteredRoles.length})`}
         </h2>
         <div className="row wrap">
           {filteredRoles.map((role) => (
@@ -176,7 +218,7 @@ export const DirectoryPage: React.FC = () => {
           body={
             profiles.length === 0
               ? 'No profiles exist in Firestore yet. Sign in and complete your profile to appear in the global directory.'
-              : 'Try clearing your role or search filter.'
+              : 'Try clearing your role, discipline, or search filter.'
           }
         />
       ) : (

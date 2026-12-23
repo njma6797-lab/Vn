@@ -1,24 +1,32 @@
-import React, { useMemo, useState } from 'react';
-import { FolderKanban, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { FolderKanban, Plus, Search, Trash2, X } from 'lucide-react';
 import { useApp } from '../app/AppContext';
 import { EmptyState, Modal, SectionHeader } from '../components/UiPrimitives';
 import {
   ALL_CATEGORY_NAMES,
-  matchesPortfolioFilter,
-  PORTFOLIO_FILTERS,
   PROJECT_IMAGE_KEYS,
   resolveImageKey,
-  type PortfolioFilter,
 } from '../config/directory';
 import { createProjectDoc, deleteProjectDoc } from '../services/firestoreService';
+import {
+  fuzzyMatches,
+  matchesDiscipline,
+  PORTFOLIO_DISCIPLINE_FILTERS,
+  type PortfolioDisciplineFilter,
+} from '../utils/searchUtils';
 
 export const PortfolioPage: React.FC = () => {
-  const { handle, strings, projects, currentProfile, user, showToast } = useApp();
-  const [filter, setFilter] = useState<PortfolioFilter>('All');
+  const { handle, strings, language, projects, currentProfile, user, showToast } = useApp();
+  const [searchParams] = useSearchParams();
+  const isArabic = language === 'ar';
+
+  const [filter, setFilter] = useState<PortfolioDisciplineFilter>('All');
+  const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [showCreate, setShowCreate] = useState(false);
 
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Design');
+  const [category, setCategory] = useState('Motion Graphics');
   const [description, setDescription] = useState('');
   const [clientType, setClientType] = useState('');
   const [toolsText, setToolsText] = useState('');
@@ -26,17 +34,29 @@ export const PortfolioPage: React.FC = () => {
   const [imageKey, setImageKey] = useState('branding');
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    const incoming = searchParams.get('q');
+    if (incoming !== null) setQuery(incoming);
+  }, [searchParams]);
+
   const counts = useMemo(() => {
     const map: Record<string, number> = {};
-    for (const f of PORTFOLIO_FILTERS) {
-      map[f] = projects.filter((p) => matchesPortfolioFilter(p.category, p.title, p.skills, f)).length;
+    for (const f of PORTFOLIO_DISCIPLINE_FILTERS) {
+      map[f] = projects.filter((p) =>
+        matchesDiscipline(f, p.category, p.title, p.description, p.skills.join(' '), p.tools.join(' ')),
+      ).length;
     }
     return map;
   }, [projects]);
 
   const filtered = useMemo(
-    () => projects.filter((p) => matchesPortfolioFilter(p.category, p.title, p.skills, filter)),
-    [projects, filter],
+    () =>
+      projects.filter(
+        (p) =>
+          matchesDiscipline(filter, p.category, p.title, p.description, p.skills.join(' '), p.tools.join(' ')) &&
+          fuzzyMatches(query, p.title, p.category, p.description, p.ownerName, p.skills.join(' '), p.tools.join(' ')),
+      ),
+    [projects, filter, query],
   );
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -97,17 +117,44 @@ export const PortfolioPage: React.FC = () => {
         }
       />
 
-      <div className="row wrap">
-        {PORTFOLIO_FILTERS.map((f) => (
-          <button
-            key={f}
-            type="button"
-            className={`chip${filter === f ? ' active' : ''}`}
-            onClick={() => setFilter(f)}
-          >
-            {f} ({counts[f] ?? 0})
-          </button>
-        ))}
+      <div className="card stack">
+        <div className="search-wrap">
+          <Search size={18} />
+          <input
+            className="input"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={
+              isArabic
+                ? 'ابحث في المشاريع بالاسم أو المهارة أو الأداة...'
+                : 'Search projects by title, skill, or tool...'
+            }
+            aria-label={isArabic ? 'بحث في المشاريع' : 'Search projects'}
+          />
+          {query && (
+            <button
+              type="button"
+              className="search-clear"
+              onClick={() => setQuery('')}
+              aria-label="Clear search"
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+
+        <div className="row wrap">
+          {PORTFOLIO_DISCIPLINE_FILTERS.map((f) => (
+            <button
+              key={f}
+              type="button"
+              className={`chip${filter === f ? ' active' : ''}`}
+              onClick={() => setFilter(f)}
+            >
+              {f === 'All' ? strings.all : f} ({counts[f] ?? 0})
+            </button>
+          ))}
+        </div>
       </div>
 
       {filtered.length === 0 ? (
@@ -117,7 +164,7 @@ export const PortfolioPage: React.FC = () => {
           body={
             projects.length === 0
               ? strings.emptyBody
-              : `No projects match the "${filter}" category yet.`
+              : `No projects match "${filter}"${query ? ` / "${query}"` : ''} yet.`
           }
           action={
             <button type="button" className="btn-primary" onClick={() => setShowCreate(true)}>
@@ -180,17 +227,20 @@ export const PortfolioPage: React.FC = () => {
               <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required />
             </div>
             <div className="field">
-              <label>Category</label>
+              <label>Discipline / Category</label>
               <select className="select" value={category} onChange={(e) => setCategory(e.target.value)}>
+                <option value="Motion Graphics">Motion Graphics</option>
+                <option value="UI/UX">UI/UX</option>
+                <option value="Direction">Direction</option>
+                <option value="Copywriting">Copywriting</option>
+                <option value="Advertising">Advertising</option>
+                <option value="Branding">Branding</option>
+                <option value="Photography">Photography</option>
                 {ALL_CATEGORY_NAMES.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
                 ))}
-                <option value="Advertising">Advertising</option>
-                <option value="UI/UX">UI/UX</option>
-                <option value="Motion">Motion</option>
-                <option value="Branding">Branding</option>
               </select>
             </div>
             <div className="field">

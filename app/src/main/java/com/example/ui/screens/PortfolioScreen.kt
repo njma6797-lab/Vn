@@ -22,8 +22,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -34,10 +36,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -62,47 +66,30 @@ import com.example.ui.components.VnFilterChip
 import com.example.ui.components.VnSectionHeader
 import com.example.ui.components.resolveVnDrawable
 import com.example.ui.theme.VnBlack
+import com.example.ui.theme.VnBorder
 import com.example.ui.theme.VnGray
 import com.example.ui.theme.VnRed
 import com.example.ui.theme.VnSurface
 import com.example.ui.theme.VnSurfaceElevated
 import com.example.ui.theme.VnWhite
+import com.example.util.VnSearchUtils
 
-private val PORTFOLIO_FILTER_CATEGORIES = listOf(
-    "All",
-    "Advertising",
-    "UI/UX",
-    "Motion",
-    "Branding",
-    "Photography"
-)
-
-private fun matchesPortfolioFilter(project: PortfolioProject, filter: String): Boolean {
-    if (filter == "All") return true
-    val cat = project.category.lowercase()
-    val blob = buildString {
-        append(project.category).append(' ')
-        append(project.title).append(' ')
-        append(project.description).append(' ')
-        append(project.skills.joinToString(" ")).append(' ')
-        append(project.tools.joinToString(" "))
-    }.lowercase()
-
-    return when (filter) {
-        "Advertising" -> cat.contains("advertis") || blob.contains("campaign") || blob.contains("advertis") || blob.contains("marketing")
-        "UI/UX" -> cat.contains("ui/ux") || cat.contains("ui") || blob.contains("ui/ux") || blob.contains("ux") || blob.contains("ui systems") || blob.contains("figma")
-        "Motion" -> cat.contains("motion") || cat.contains("video") || blob.contains("motion") || blob.contains("3d") || blob.contains("after effects") || blob.contains("cinema 4d")
-        "Branding" -> cat.contains("brand") || cat == "design" || blob.contains("brand identity") || blob.contains("packaging") || blob.contains("identity")
-        "Photography" -> cat.contains("photo") || blob.contains("photo") || blob.contains("editorial") || blob.contains("lighting")
-        else -> cat.contains(filter.lowercase())
-    }
-}
+private fun matchesPortfolioFilter(project: PortfolioProject, filter: String): Boolean =
+    VnSearchUtils.matchesDiscipline(
+        filter,
+        project.category,
+        project.title,
+        project.description,
+        project.skills.joinToString(" "),
+        project.tools.joinToString(" ")
+    )
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PortfolioScreen(
     currentUserId: String,
     projectsState: UiState<List<PortfolioProject>>,
+    initialQuery: String = "",
     onCreateProject: (
         title: String,
         category: String,
@@ -118,9 +105,14 @@ fun PortfolioScreen(
     val strings = LocalVnStrings.current
     val isArabic = strings.langCode == "ar"
     val context = LocalContext.current
+    var query by remember { mutableStateOf(initialQuery) }
     var selectedCategory by remember { mutableStateOf("All") }
     var showAddDialog by remember { mutableStateOf(false) }
     var activeProject by remember { mutableStateOf<PortfolioProject?>(null) }
+
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.isNotBlank()) query = initialQuery
+    }
 
     val allProjects = (projectsState as? UiState.Success)?.data.orEmpty()
 
@@ -134,16 +126,48 @@ fun PortfolioScreen(
                 VnSectionHeader(
                     title = strings.navPortfolio,
                     subtitle = if (isArabic) {
-                        "تصفية الأعمال حسب الإعلان وUI/UX والحركة والهوية البصرية"
+                        "تصفية الأعمال حسب الموشن جرافيك وUI/UX والإخراج وكتابة المحتوى"
                     } else {
-                        "Filter case studies by Advertising, UI/UX, Motion & Branding"
+                        "Filter projects by Motion Graphics, UI/UX, Direction & Copywriting"
                     }
                 )
             }
 
             item {
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = {
+                        Text(
+                            text = if (isArabic) "ابحث في المشاريع أو المهارات..." else "Search projects, skills, tools...",
+                            color = VnGray
+                        )
+                    },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = VnRed) },
+                    trailingIcon = {
+                        if (query.isNotBlank()) {
+                            IconButton(onClick = { query = "" }) {
+                                Icon(Icons.Filled.Close, contentDescription = "Clear", tint = VnWhite)
+                            }
+                        }
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = VnRed,
+                        unfocusedBorderColor = VnBorder,
+                        focusedContainerColor = VnSurface,
+                        unfocusedContainerColor = VnSurface,
+                        focusedTextColor = VnWhite,
+                        unfocusedTextColor = VnWhite
+                    ),
+                    modifier = Modifier.fillMaxWidth().testTag("portfolio_search_input")
+                )
+            }
+
+            item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(PORTFOLIO_FILTER_CATEGORIES) { cat ->
+                    items(VnSearchUtils.PORTFOLIO_DISCIPLINE_FILTERS) { cat ->
                         val count = allProjects.count { matchesPortfolioFilter(it, cat) }
                         val label = when {
                             cat == "All" && isArabic -> "${strings.all} ($count)"
@@ -153,7 +177,7 @@ fun PortfolioScreen(
                             label = label,
                             selected = selectedCategory == cat,
                             onClick = { selectedCategory = cat },
-                            modifier = Modifier.testTag("portfolio_filter_${cat.lowercase().replace("/", "_")}")
+                            modifier = Modifier.testTag("portfolio_filter_${cat.lowercase().replace(Regex("[^a-z0-9]+"), "_")}")
                         )
                     }
                 }
@@ -173,7 +197,13 @@ fun PortfolioScreen(
                     }
                 }
                 is UiState.Success -> {
-                    val filtered = projectsState.data.filter { matchesPortfolioFilter(it, selectedCategory) }
+                    val filtered = projectsState.data.filter { proj ->
+                        matchesPortfolioFilter(proj, selectedCategory) &&
+                            VnSearchUtils.fuzzyMatches(
+                                query,
+                                proj.title, proj.category, proj.description, proj.ownerName, proj.skills.joinToString(" "), proj.tools.joinToString(" ")
+                            )
+                    }
 
                     if (filtered.isEmpty()) {
                         item {
@@ -388,7 +418,7 @@ private fun AddProjectDialog(
     var toolsText by remember { mutableStateOf("Figma, Blender") }
     var imageKey by remember { mutableStateOf("branding") }
 
-    val createCategories = listOf("Advertising", "UI/UX", "Motion", "Branding", "Photography")
+    val createCategories = listOf("Motion Graphics", "UI/UX", "Direction", "Copywriting", "Advertising", "Branding", "Photography")
 
     AlertDialog(
         containerColor = VnSurface,

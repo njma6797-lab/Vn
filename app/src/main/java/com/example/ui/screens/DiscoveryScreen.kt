@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -76,6 +77,7 @@ import com.example.ui.theme.VnRed
 import com.example.ui.theme.VnSurface
 import com.example.ui.theme.VnSurfaceElevated
 import com.example.ui.theme.VnWhite
+import com.example.util.VnSearchUtils
 import com.example.util.rememberDataUrlImageBitmap
 
 private data class DirectoryRoleEntry(
@@ -96,13 +98,19 @@ private val QUICK_SEARCH_ROLES = listOf(
 @Composable
 fun DiscoveryScreen(
     profilesState: UiState<List<PublicProfile>>,
+    initialQuery: String = "",
     onProfileSelected: (PublicProfile) -> Unit,
     onMessagePeer: (PublicProfile) -> Unit
 ) {
     val strings = LocalVnStrings.current
     val isArabic = strings.langCode == "ar"
-    var query by remember { mutableStateOf("") }
+    var query by remember { mutableStateOf(initialQuery) }
+    var selectedDiscipline by remember { mutableStateOf("All") }
     var selectedCategory by remember { mutableStateOf("All") }
+
+    LaunchedEffect(initialQuery) {
+        if (initialQuery.isNotBlank()) query = initialQuery
+    }
 
     val allRoles = remember {
         VnDirectoryData.categories.flatMap { (cat, roles) ->
@@ -110,43 +118,39 @@ fun DiscoveryScreen(
         }
     }
 
-    val filteredRoles by remember(query, selectedCategory) {
+    val filteredRoles by remember(query, selectedCategory, selectedDiscipline) {
         derivedStateOf {
-            val q = query.trim().lowercase()
             allRoles.filter { entry ->
                 val matchCat = selectedCategory == "All" ||
                     entry.category.equals(selectedCategory, ignoreCase = true)
-                val matchQuery = q.isBlank() ||
-                    entry.role.lowercase().contains(q) ||
-                    entry.category.lowercase().contains(q)
-                matchCat && matchQuery
+                val matchDisc = VnSearchUtils.matchesDiscipline(selectedDiscipline, entry.role, entry.category)
+                val matchQuery = VnSearchUtils.fuzzyMatches(query, entry.role, entry.category)
+                matchCat && matchDisc && matchQuery
             }
         }
     }
 
     val profiles = (profilesState as? UiState.Success)?.data.orEmpty()
-    val filtered by remember(profiles, query, selectedCategory) {
+    val filtered by remember(profiles, query, selectedCategory, selectedDiscipline) {
         derivedStateOf {
-            val q = query.trim().lowercase()
             val matches = profiles.filter { p ->
                 val matchCat = selectedCategory == "All" ||
                     p.category.equals(selectedCategory, ignoreCase = true)
-                val matchQuery = q.isBlank() ||
-                    p.fullName.lowercase().contains(q) ||
-                    p.username.lowercase().contains(q) ||
-                    p.specialization.lowercase().contains(q) ||
-                    p.category.lowercase().contains(q) ||
-                    p.country.lowercase().contains(q) ||
-                    p.cvSummary.lowercase().contains(q) ||
-                    p.headline.lowercase().contains(q) ||
-                    p.skills.any { it.lowercase().contains(q) }
-                matchCat && matchQuery
+                val matchDisc = VnSearchUtils.matchesDiscipline(
+                    selectedDiscipline,
+                    p.category, p.specialization, p.headline, p.cvSummary, p.skills.joinToString(" ")
+                )
+                val matchQuery = VnSearchUtils.fuzzyMatches(
+                    query,
+                    p.fullName, p.username, p.specialization, p.category, p.country, p.cvSummary, p.headline, p.skills.joinToString(" ")
+                )
+                matchCat && matchDisc && matchQuery
             }
             sortProfilesByRole(matches)
         }
     }
 
-    val hasActiveFilter = query.isNotBlank() || selectedCategory != "All"
+    val hasActiveFilter = query.isNotBlank() || selectedCategory != "All" || selectedDiscipline != "All"
 
     // Compute live VN Skill Map distribution from actual loaded profiles
     val skillMap = remember(profiles) {
@@ -250,6 +254,7 @@ fun DiscoveryScreen(
                         TextButton(
                             onClick = {
                                 query = ""
+                                selectedDiscipline = "All"
                                 selectedCategory = "All"
                             },
                             modifier = Modifier.testTag("discovery_reset_filters_button")
@@ -261,6 +266,20 @@ fun DiscoveryScreen(
                             )
                         }
                     }
+                }
+            }
+        }
+
+        // Skill & Discipline filter bar (Motion Graphics, UI/UX, Direction, Copywriting)
+        item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(VnSearchUtils.DISCIPLINE_FILTERS) { disc ->
+                    VnFilterChip(
+                        label = if (disc == "All") strings.all else disc,
+                        selected = selectedDiscipline == disc,
+                        onClick = { selectedDiscipline = disc },
+                        modifier = Modifier.testTag("discovery_discipline_${disc.lowercase().replace(Regex("[^a-z0-9]+"), "_")}")
+                    )
                 }
             }
         }

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Redirecting to VN DIGITAL — https://vndigital.duckdns.org/</title>
+    <link rel="canonical" href="https://vndigital.duckdns.org/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="VN DIGITAL" />
+    <meta property="og:url" content="https://vndigital.duckdns.org/" />
+    <meta property="og:title" content="VN DIGITAL — Global Creative Professional Network" />
+    <meta
+      property="og:description"
+      content="Connect with verified creative directors, motion designers, UI/UX talent, copywriters & brands worldwide. CREATE. CONNECT. INSPIRE."
+    />
+    <meta property="og:image" content="https://vndigital.duckdns.org/assets/og/vn-social-cover.png" />
+    <meta property="og:image:secure_url" content="https://vndigital.duckdns.org/assets/og/vn-social-cover.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://vndigital.duckdns.org/assets/og/vn-social-cover.png" />
+    <meta http-equiv="refresh" content="0; url=https://vndigital.duckdns.org/" />
+    <script>
+      (function () {
+        var knownRoutes = [
+          '/feed',
+          '/directory',
+          '/portfolio',
+          '/jobs',
+          '/messages',
+          '/notifications',
+          '/profile',
+          '/recruitment',
+          '/verification',
+          '/settings',
+          '/owner'
+        ];
+        var path = (window.location.pathname || '/').replace(/^\/docs(?=\/|$)/, '').replace(/\/+$/, '');
+        var hash = window.location.hash || '';
+        var targetHash = hash && hash.indexOf('#/') === 0 ? hash : '';
+        if (!targetHash && knownRoutes.indexOf(path) !== -1) {
+          targetHash = '#' + path;
+        }
+        window.location.replace('https://vndigital.duckdns.org/' + (targetHash || '#/feed'));
+      })();
+    </script>
+  </head>
+  <body style="margin:0;background:#0b0b0d;color:#fff;font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center;">
+    <div>
+      <h1 style="margin:0 0 8px;">VN <span style="color:#ff3b1f;">DIGITAL</span></h1>
+      <p style="color:#a1a1aa;margin:0 0 16px;">Redirecting you to the official site...</p>
+      <a href="https://vndigital.duckdns.org/" style="color:#ff3b1f;font-weight:700;">https://vndigital.duckdns.org/</a>
+    </div>
+  </body>
+</html>
